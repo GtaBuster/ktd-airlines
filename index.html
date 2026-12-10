@@ -11,20 +11,6 @@
     <meta name="author" content="KTD AIRLINES - Mahmut Karaca, Mehmet Demir, Arif Tanrıverdi">
     <meta name="robots" content="index, follow">
     
-    <!-- Open Graph (Sosyal Medya Paylaşımları İçin) -->
-    <meta property="og:title" content="KTD AIRLINES | Ucuz Uçak Bileti">
-    <meta property="og:description" content="En uygun uçak biletleri ve geniş filo ağımızla güvenli seyahat.">
-    <meta property="og:image" content="KTD.png">
-    <meta property="og:url" content="https://www.ktdairlines.com">
-    <meta property="og:type" content="website">
-
-    <!-- Twitter Önizleme Kartı -->
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="KTD AIRLINES">
-    <meta name="twitter:description" content="En uygun uçak biletleri ve geniş filo ağımızla güvenli seyahat.">
-    <meta name="twitter:image" content="KTD.png">
-    <!-- =================================================================== -->
-
     <link rel="icon" href="KTD.png" type="image/png">
     
     <!-- FontAwesome İkonları -->
@@ -48,16 +34,14 @@
                 <div class="lang-selector" id="langToggle">
                     <i class="fas fa-globe"></i> <span id="currentLang">TR</span>
                 </div>
-                <div class="notification-container">
+                <div class="notification-container" id="notifContainer">
                     <i class="fas fa-bell" id="notifBtn"></i>
-                    <span class="notif-badge">5</span>
+                    <span class="notif-badge" id="notifBadge">5</span>
                     <div class="notif-dropdown" id="notifDropdown">
                         <div class="notif-header">Bildirimler</div>
-                        <div class="notif-item"><i class="fas fa-envelope"></i> E-postanı doğrula</div>
-                        <div class="notif-item"><i class="fas fa-plane"></i> Hazır mısın? Uçuş ayarla</div>
-                        <div class="notif-item"><i class="fas fa-compass"></i> Keşfet: Yeni rotalar</div>
-                        <div class="notif-item"><i class="fas fa-star"></i> KTD Puan fırsatları</div>
-                        <div class="notif-item"><i class="fas fa-tag"></i> Sana özel indirimler</div>
+                        <div id="notifList">
+                            <!-- Bildirimler JS ile buraya gelecek -->
+                        </div>
                     </div>
                 </div>
             </div>
@@ -112,6 +96,7 @@
                     </div>
 
                     <div class="widget-body">
+                        <!-- UÇAK BİLETİ FORMU -->
                         <div id="pane-flight" class="w-pane active">
                             <div class="trip-type">
                                 <label><input type="radio" name="trip" checked> Gidiş Dönüş</label>
@@ -136,12 +121,31 @@
                                     <label>Gidiş Tarihi</label>
                                     <input type="date" id="departDate">
                                 </div>
-                                <div class="s-input">
+                                <div class="s-input" style="position:relative;">
                                     <label>Yolcu</label>
-                                    <select>
-                                        <option>1 Yetişkin</option>
-                                        <option>2 Yetişkin</option>
-                                    </select>
+                                    <div id="passengerDropdown" style="cursor:pointer; font-weight:700; color:var(--text);" onclick="togglePassengerMenu()">
+                                        <span id="passengerSummary">1 Yetişkin</span> <i class="fas fa-chevron-down" style="font-size:12px; margin-left:5px;"></i>
+                                    </div>
+                                    
+                                    <div id="passengerMenu" class="passenger-menu hidden" style="position:absolute; top:100%; left:0; background:var(--card-bg); border:1px solid var(--border); border-radius:12px; padding:15px; box-shadow:var(--shadow); z-index:1000; width:250px;">
+                                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                            <span style="font-weight:600;">Yetişkin</span>
+                                            <div style="display:flex; align-items:center; gap:10px;">
+                                                <button type="button" onclick="updatePassenger('adult', -1)" class="btn-qty">-</button>
+                                                <span id="adultCount">1</span>
+                                                <button type="button" onclick="updatePassenger('adult', 1)" class="btn-qty">+</button>
+                                            </div>
+                                        </div>
+                                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                                            <span style="font-weight:600;">Çocuk <small style="color:var(--brand-red); font-weight:800;">(%50 İndirim)</small></span>
+                                            <div style="display:flex; align-items:center; gap:10px;">
+                                                <button type="button" onclick="updatePassenger('child', -1)" class="btn-qty">-</button>
+                                                <span id="childCount">0</span>
+                                                <button type="button" onclick="updatePassenger('child', 1)" class="btn-qty">+</button>
+                                            </div>
+                                        </div>
+                                        <button class="btn-submit" style="padding:8px; font-size:13px; margin-top:10px;" onclick="togglePassengerMenu()">Tamam</button>
+                                    </div>
                                 </div>
                                 <button class="btn-search-big" id="searchFlightBtn">Ucuz Uçuş Ara</button>
                             </div>
@@ -150,11 +154,12 @@
                             </div>
                         </div>
 
+                        <!-- CHECK-IN FORMU -->
                         <div id="pane-checkin" class="w-pane">
                             <div class="search-grid" style="grid-template-columns: 1fr 1fr auto;">
                                 <div class="s-input">
                                     <label>Uçuş Kodu (PNR)</label>
-                                    <input type="text" id="checkinCode" placeholder="Örn: KTD101">
+                                    <input type="text" id="checkinCode" placeholder="Örn: X12345KTD">
                                 </div>
                                 <div class="s-input">
                                     <label>Soyadınız</label>
@@ -164,16 +169,18 @@
                             </div>
                         </div>
 
+                        <!-- BİLET YÖNETİMİ FORMU -->
                         <div id="pane-manage" class="w-pane">
                             <div class="search-grid" style="grid-template-columns: 1fr auto;">
                                 <div class="s-input">
                                     <label>Uçuş Kodu (PNR)</label>
-                                    <input type="text" placeholder="Bilet kodunuz">
+                                    <input type="text" id="manageCode" placeholder="Bilet kodunuz">
                                 </div>
                                 <button class="btn-search-big" id="manageBtn">Bileti Bul</button>
                             </div>
                         </div>
 
+                        <!-- UÇUŞ DURUMU FORMU -->
                         <div id="pane-status" class="w-pane">
                             <div class="search-grid" style="grid-template-columns: 1fr auto;">
                                 <div class="s-input">
@@ -209,6 +216,27 @@
             <div class="quick-card" id="quickSupport">
                 <div class="quick-icon">❓</div>
                 <h4>Yardım / SSS</h4>
+            </div>
+        </div>
+
+        <!-- ÇARKIFELEK BÖLÜMÜ -->
+        <div class="container" id="wheelSection">
+            <div class="section-title">
+                <h2>Günün Çarkıfeleği</h2>
+                <p>Her gün 1 kez çevir, KTD Puanları katla!</p>
+            </div>
+            <div class="wheel-container">
+                <div class="wheel-wrapper">
+                    <div class="wheel-pointer">▼</div>
+                    <div class="wheel" id="wheel">
+                        <!-- Dilimler ve Yazılar JS ile eklenecek -->
+                    </div>
+                    <button class="spin-btn" id="spinBtn" onclick="spinWheel()">ÇEVİR</button>
+                </div>
+                <div class="wheel-info">
+                    <h3>Ödüller Seni Bekliyor!</h3>
+                    <p>Her gün çarkı çevirerek <strong>KTD Puan</strong>, <strong>indirim kuponları</strong> ve daha fazlasını kazanabilirsiniz. Günde sadece <strong>1 kez</strong> çevirme hakkınız vardır.</p>
+                </div>
             </div>
         </div>
 
@@ -288,6 +316,111 @@
                     <h3>E-posta</h3>
                 </div>
             </div>
+        </div>
+
+        <!-- SIKÇA SORULAN SORULAR (SSS) -->
+        <div class="container" id="faqSection" style="margin-bottom: 60px;">
+            <div class="section-title">
+                <h2>Sıkça Sorulan Sorular</h2>
+                <p>Aklınıza takılan her şeyin cevabı burada.</p>
+            </div>
+            <div class="faq-container">
+                <!-- Kolay Sorular -->
+                <div class="faq-item">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        Uçak bileti nasıl alabilirim? <span>▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        <div class="faq-answer-inner">Ana sayfadaki arama motorundan nereden, nereye ve tarih bilgilerini girerek "Ucuz Uçuş Ara" butonuna tıklayın. Açılan ekranda koltuk seçiminizi yapıp ödeme adımına geçebilirsiniz.</div>
+                    </div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        Koltuk seçimi yapmak zorunlu mu? <span>▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        <div class="faq-answer-inner">Hayır, zorunlu değil. Koltuk seçmezseniz sistem size uygun boş bir koltuk ataması yapar. Ancak seçim yapmak isterseniz fiyat farkı ön bölge için geçerlidir.</div>
+                    </div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        Bagaj hakkım ne kadar? <span>▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        <div class="faq-answer-inner">Ekonomi sınıfında 20 kg, Business sınıfında 30 kg kayıtlı bagaj hakkınız bulunmaktadır. El bagajı ise 8 kg'dır.</div>
+                    </div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        Uçuşumu nasıl iptal edebilirim? <span>▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        <div class="faq-answer-inner">Uçuşunuzu "Uçuşunu Yönet" sekmesine PNR kodunuzu girerek iptal edebilirsiniz. İade işlemi 3-5 iş günü sürebilir.</div>
+                    </div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        KTD Puan nedir ve nasıl kazanılır? <span>▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        <div class="faq-answer-inner">KTD Puan, her uçuşunuzda kazandığınız sadakat puanıdır. Ayrıca sitemize ilk üye olduğunuzda 500 KTD Puan hediye edilir.</div>
+                    </div>
+                </div>
+
+                <!-- Zor Sorular -->
+                <div class="faq-item">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        Online check-in işlemini ne zaman yapabilirim? <span>▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        <div class="faq-answer-inner">Uçuşunuzdan 24 saat önce online check-in işlemlerinizi gerçekleştirebilirsiniz. Check-in işlemi için PNR kodunuzu ve soyadınızı girmeniz yeterlidir.</div>
+                    </div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        Uçuşum rötar yaparsa ne olur? <span>▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        <div class="faq-answer-inner">3 saatten uzun rötarlarda ücretsiz ikram ve iletişim hizmeti sağlanır. Yasal haklarınız için web sitemizi inceleyebilirsiniz.</div>
+                    </div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        Evcil hayvanımı uçağa alabilir miyim? <span>▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        <div class="faq-answer-inner">Küçük ırk evcil hayvanlarınızı özel taşıma çantasıyla kabin içinde taşıyabilirsiniz. Rezervasyon sırasında seçim yapmanız gerekir.</div>
+                    </div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        Bilet iadesi ve değişikliği arasındaki fark nedir? <span>▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        <div class="faq-answer-inner">Bilet iadesinde ücretiniz geri ödenir, biletiniz iptal olur. Değişiklikte ise sadece tarih veya saat değiştirilir, ücret iadesi yapılmaz (fark ücreti alınabilir).</div>
+                    </div>
+                </div>
+                <div class="faq-item">
+                    <div class="faq-question" onclick="toggleFaq(this)">
+                        KTD Puanlarımı hangi hizmetlerde kullanabilirim? <span>▼</span>
+                    </div>
+                    <div class="faq-answer">
+                        <div class="faq-answer-inner">KTD Puanlarınızı bilet indirimi, ekstra bagaj satın alma ve uçak içi ikram menüsü almak için kullanabilirsiniz. Ödeme adımında "Puanlarımı Kullan" seçeneğini tıklayarak bu avantajlardan yararlanabilirsiniz.</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ÇARKIFELEK SONUÇ MODALI -->
+    <div class="modal" id="wheelResultModal">
+        <div class="modal-content wheel-result-content" style="text-align: center; max-width: 400px;">
+            <button class="modal-close" onclick="document.getElementById('wheelResultModal').classList.remove('active')">×</button>
+            <h2 style="color: var(--brand-red); margin-bottom: 20px;">🎉 TEBRİKLER!</h2>
+            <div style="font-size: 50px; margin-bottom: 20px;">🎁</div>
+            <h3 id="wheelWinText" style="font-size: 24px; color: var(--text); margin-bottom: 15px;"></h3>
+            <p id="wheelWinDesc" style="color: var(--text-light); font-size: 14px; margin-bottom: 25px;"></p>
+            <button class="btn-submit" onclick="document.getElementById('wheelResultModal').classList.remove('active')">Harika, Kapat!</button>
         </div>
     </div>
 
@@ -400,7 +533,7 @@
         </div>
     </div>
 
-    <!-- BİLET DETAY MODALI -->
+    <!-- BİLET DETAY MODALI (Ödeme Sonrası) -->
     <div class="modal" id="ticketModal">
         <div class="modal-content ticket-content">
             <div class="ticket-header">
@@ -408,6 +541,7 @@
                 <p>Biletiniz e-posta adresinize gönderilmiştir.</p>
             </div>
             <div class="ticket-body">
+                <div class="ticket-row"><span>PNR Kodu:</span><strong id="ticketPnr"></strong></div>
                 <div class="ticket-row"><span>Uçuş Kodu:</span><strong id="ticketFlightCode"></strong></div>
                 <div class="ticket-row"><span>Nereden:</span><strong id="ticketFrom"></strong></div>
                 <div class="ticket-row"><span>Nereye:</span><strong id="ticketTo"></strong></div>
@@ -419,6 +553,63 @@
                 <div class="ticket-row" style="border:none; color:var(--brand-red); font-weight:bold;"><span>Kazanılan Puan:</span><strong>+150 KTD Puan</strong></div>
             </div>
             <button class="btn-submit" onclick="document.getElementById('ticketModal').classList.remove('active'); goHome();">Ana Sayfaya Dön</button>
+        </div>
+    </div>
+
+    <!-- CHECK-IN SONUÇ MODALI (Biniş Kartı) -->
+    <div class="modal" id="checkinResultModal">
+        <div class="modal-content boarding-pass">
+            <button class="modal-close" onclick="document.getElementById('checkinResultModal').classList.remove('active')">×</button>
+            <div class="bp-header">
+                <div class="logo">✈ KTD AIRLINES</div>
+                <div class="bp-title">BOARDING PASS</div>
+            </div>
+            <div class="bp-body">
+                <div class="bp-row">
+                    <div class="bp-item"><label>Yolcu Adı</label><strong id="bpName"></strong></div>
+                    <div class="bp-item"><label>Uçuş</label><strong id="bpFlight"></strong></div>
+                </div>
+                <div class="bp-row">
+                    <div class="bp-item"><label>Nereden</label><strong id="bpFrom"></strong></div>
+                    <div class="bp-item"><label>Nereye</label><strong id="bpTo"></strong></div>
+                </div>
+                <div class="bp-row">
+                    <div class="bp-item"><label>Tarih</label><strong id="bpDate"></strong></div>
+                    <div class="bp-item"><label>Biniş</label><strong id="bpTime"></strong></div>
+                </div>
+                <div class="bp-row">
+                    <div class="bp-item"><label>Koltuk</label><strong id="bpSeat" style="color: var(--brand-red); font-size: 20px;"></strong></div>
+                    <div class="bp-item"><label>Kapı</label><strong id="bpGate"></strong></div>
+                </div>
+                <div class="bp-barcode">
+                    <i class="fas fa-barcode" style="font-size: 50px; letter-spacing: 5px;"></i>
+                    <p style="font-size: 10px; margin-top: 5px;">KTD AIRLINES - GÜVENLİ UÇUŞLAR DİLER</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- UÇUŞ YÖNETİMİ SONUÇ MODALI -->
+    <div class="modal" id="manageResultModal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="document.getElementById('manageResultModal').classList.remove('active')">×</button>
+            <h2 style="color: var(--brand-red); margin-bottom: 20px;">Uçuş Yönetimi</h2>
+            <div id="manageDetails" style="background: var(--bg); padding: 20px; border-radius: 12px; border-left: 4px solid var(--brand-red);">
+                <!-- JS ile doldurulacak -->
+            </div>
+            <button class="btn-submit" style="background: var(--brand-red); margin-top: 20px;" onclick="cancelTicket()">Bileti İptal Et</button>
+        </div>
+    </div>
+
+    <!-- UÇUŞ DURUMU SONUÇ MODALI -->
+    <div class="modal" id="flightStatusResultModal">
+        <div class="modal-content" style="max-width: 500px;">
+            <button class="modal-close" onclick="document.getElementById('flightStatusResultModal').classList.remove('active')">×</button>
+            <h2 style="text-align: center; color: var(--brand-red); margin-bottom: 20px;">Uçuş Durumu</h2>
+            <div id="flightStatusContent" style="text-align: left; font-size: 15px; line-height: 1.8;">
+                <!-- JS ile doldurulacak -->
+            </div>
+            <button class="btn-submit" onclick="document.getElementById('flightStatusResultModal').classList.remove('active')">Kapat</button>
         </div>
     </div>
 
@@ -491,6 +682,15 @@
             <button class="modal-close" id="closePaymentModal">×</button>
             <h2 style="text-align:center;">Güvenli Ödeme</h2>
             <p style="text-align:center; color:var(--text-light); font-size:14px; margin-bottom:20px;">Seçilen Koltuk: <span id="paySeat" style="font-weight:bold; color:var(--brand-red);"></span></p>
+            
+            <!-- KTD Puan Kullanım Alanı -->
+            <div id="pointsRedemptionArea" style="background: var(--bg); padding: 15px; border-radius: 12px; margin-bottom: 20px; border: 1px dashed var(--brand-red);">
+                <h4 style="color: var(--brand-red); font-size: 14px; margin-bottom: 10px;"><i class="fas fa-star"></i> KTD Puanlarınızı Kullanın</h4>
+                <p style="font-size: 12px; color: var(--text-light); margin-bottom: 10px;">Mevcut Puanınız: <strong id="modalUserPoints" style="color: var(--brand-red);">0</strong></p>
+                <button type="button" class="btn-select" style="font-size: 13px; padding: 8px;" onclick="redeemPoints()" id="redeemPointsBtn">500 Puan Kullan (100 TL İndirim)</button>
+                <p id="pointsUsedMsg" style="font-size: 12px; color: var(--success); margin-top: 8px; display: none;"><i class="fas fa-check-circle"></i> 100 TL indirim uygulandı!</p>
+            </div>
+
             <div class="input-group">
                 <label>İndirim Kuponu / Kampanya Kodu</label>
                 <div style="display:flex; gap:10px;">
@@ -499,6 +699,7 @@
                 </div>
                 <small id="couponMsg" style="display:none; margin-top:5px; font-weight:bold;"></small>
             </div>
+            <div class="input-group"><label>TC Kimlik No</label><input type="text" id="tcNo" placeholder="11 haneli kimlik numaranız" maxlength="11"></div>
             <div class="input-group"><label>Kart Üzerindeki İsim</label><input type="text" id="cardName" placeholder="Ad Soyad"></div>
             <div class="input-group"><label>Kart Numarası</label><input type="text" id="cardNumber" placeholder="0000 0000 0000 0000"></div>
             <div style="display:flex; gap:15px;">
@@ -616,7 +817,6 @@
                 </ul>
             </div>
             
-            <!-- SOSYAL MEDYA (9 ADET) -->
             <div class="footer-col">
                 <h4>Sosyal Medya</h4>
                 <div class="social-links">
@@ -633,7 +833,6 @@
             </div>
         </div>
         
-        <!-- YASAL LİNKLER (SARTLAR.HTML'E YÖNLENDİRİLDİ) -->
         <div class="footer-legal-links">
             <a href="sartlar.html" target="_blank">Bilgi Toplumu Hizmetleri</a>
             <a href="sartlar.html" target="_blank">Erişilebilirlik</a>

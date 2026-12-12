@@ -28,6 +28,13 @@
                 <i class="fas fa-search" id="searchIcon"></i>
                 <input type="text" id="siteSearch" placeholder="Sitede ara (Enter'a basın)...">
             </div>
+            <div id="pane-baggage" class="w-pane">
+                <div class="search-grid" style="grid-template-columns: 1fr auto;">
+                    <div class="s-input"><label>Bagaj etiketi</label><input id="baggageTagInput" placeholder="Örn: BAG-X12345KTD"></div>
+                    <button class="btn-search-big" id="trackBaggageBtn">Bagajı sorgula</button>
+                </div>
+                <div id="baggageTrackResult" class="baggage-track-result hidden" aria-live="polite"></div>
+            </div>
             <div class="top-bar-actions">
                 <div class="lang-selector" id="langToggle">
                     <i class="fas fa-globe"></i> <span id="currentLang">TR</span>
@@ -41,6 +48,7 @@
                             <!-- Bildirimler JS ile buraya gelecek -->
                         </div>
                     </div>
+
                 </div>
             </div>
         </div>
@@ -59,6 +67,7 @@
                 <a id="navFleet" data-tr="Filo" data-en="Fleet">Filo</a>
                 <a id="navSupport" data-tr="Destek" data-en="Support">Destek</a>
                 <a id="navContact" data-tr="Bize Ulaşın" data-en="Contact Us">Bize Ulaşın</a>
+                <button class="nav-rate-btn" id="openRatingModal" type="button">★ Bizi Oylayın</button>
             </nav>
 
             <div class="nav-actions">
@@ -85,6 +94,7 @@
                         <button class="w-tab" data-target="checkin"><span class="w-icon">🎒</span> Check-in</button>
                         <button class="w-tab" data-target="manage"><span class="w-icon">🎫</span> Bilet yönetimi</button>
                         <button class="w-tab" data-target="status"><span class="w-icon">🕒</span> Uçuş durumu</button>
+                        <button class="w-tab" data-target="baggage"><span class="w-icon">🧳</span> Bagaj takibi</button>
                     </div>
 
                     <div class="widget-body">
@@ -139,6 +149,18 @@
                                             <span>Çocuk <small>(%50 indirim)</small></span>
                                             <div><button type="button" onclick="updatePassenger('child', -1)" class="btn-qty">-</button><span id="childCount">0</span><button type="button" onclick="updatePassenger('child', 1)" class="btn-qty">+</button></div>
                                         </div>
+                                        <div class="passenger-row pet-row">
+                                            <span>Evcil Hayvan</span>
+                                            <div class="pet-counts">
+                                                <button type="button" onclick="updatePassenger('cat', -1)" class="btn-qty" aria-label="Kedi sayısını azalt">−</button>
+                                                <span>🐈 <b id="catCount">0</b></span>
+                                                <button type="button" onclick="updatePassenger('cat', 1)" class="btn-qty" aria-label="Kedi sayısını artır">+</button>
+                                                <button type="button" onclick="updatePassenger('dog', -1)" class="btn-qty" aria-label="Köpek sayısını azalt">−</button>
+                                                <span>🐕 <b id="dogCount">0</b></span>
+                                                <button type="button" onclick="updatePassenger('dog', 1)" class="btn-qty" aria-label="Köpek sayısını artır">+</button>
+                                            </div>
+                                        </div>
+                                        <small class="pet-fare-note">Evcil hayvanla seyahatte uçuş fiyatına %10 eklenir.</small>
                                         <button class="btn-submit" type="button" onclick="togglePassengerMenu()">Tamam</button>
                                     </div>
                                 </div>
@@ -150,6 +172,13 @@
                             </div>
                             <div id="previousSearches" class="previous-search-list hidden"></div>
                             <div id="previousFlights" class="previous-search-list hidden"></div>
+                            <form id="priceAlertForm" class="price-alert-form">
+                                <span>🔔 Fiyat düşünce haber ver</span>
+                                <label>En fazla ödeyeceğim tutar <input id="priceAlertTarget" type="number" min="1" placeholder="Örn. 2500" required></label>
+                                <button type="submit" class="btn-select">Fiyat uyarısı kur</button>
+                                <small id="priceAlertMessage"></small>
+                            </form>
+                            <div id="flightComparison" class="flight-comparison hidden" aria-live="polite"></div>
                             <div class="ktd-points-info">✨ Bu uçuşta <strong>KTD Puan</strong> kazanın! Her uçuşta ekstra avantaj.</div>
                         </div>
 
@@ -169,8 +198,8 @@
                                     <input type="text" id="checkinCode" placeholder="Örn: X12345KTD">
                                 </div>
                                 <div class="s-input">
-                                    <label>Soyadınız</label>
-                                    <input type="text" id="checkinSurname" placeholder="Soyadınız">
+                                    <label>Yolcu adı soyadı</label>
+                                    <input type="text" id="checkinSurname" placeholder="Biletteki tam adınız">
                                 </div>
                                 <button class="btn-search-big" id="checkinBtn">Check-in Yap</button>
                             </div>
@@ -259,6 +288,14 @@
                 <button class="slider-btn next" id="nextCampaign">❯</button>
             </div>
         </div>
+
+        <section class="container home-recommendations" id="homeRecommendations">
+            <div class="section-title">
+                <h2>Kişiselleştirilmiş Rota Önerileri</h2>
+                <p>Uçuş geçmişinize ve popüler fırsatlara göre seçtiklerimiz.</p>
+            </div>
+            <div id="recommendationList" class="recommendation-list"></div>
+        </section>
 
         <!-- İNDİRİM KODLARI -->
         <div class="container">
@@ -480,10 +517,18 @@
             <div class="profile-sidebar">
                 <div class="profile-card">
                     <div style="text-align: center; margin-bottom: 20px;">
-                        <div style="width: 80px; height: 80px; background: var(--brand-red); color: white; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 36px;"><i class="fas fa-user"></i></div>
+                        <div class="profile-avatar" id="profileAvatar">
+                            <i class="fas fa-user" id="profileAvatarFallback"></i>
+                            <img id="profileAvatarImage" class="hidden" alt="Profil fotoğrafı">
+                        </div>
+                        <label class="profile-photo-picker" for="profilePhotoInput">Galeriden fotoğraf seç</label>
+                        <input id="profilePhotoInput" class="visually-hidden-input" type="file" accept="image/*">
+                        <button type="button" class="profile-photo-remove hidden" id="removeProfilePhoto">Fotoğrafı kaldır</button>
+                        <p id="profilePhotoMessage" class="profile-photo-message" aria-live="polite"></p>
                         <h3 id="profileDisplayName" style="margin-top: 10px;">Kullanıcı Adı</h3>
                         <p id="profileDisplayUsername" style="color: var(--text-light); font-size: 14px;">@kullanici</p>
                         <p id="profileDisplayPoints" style="color: var(--brand-red); font-size: 14px; font-weight: bold; margin-top: 5px;">⭐ 0 KTD Puan</p>
+                        <p id="profileTier" class="membership-tier">CLASSIC ÜYELİK</p>
                     </div>
                     
                     <h4 style="margin-bottom: 15px; border-bottom: 1px solid var(--border); padding-bottom: 5px;">Profili Düzenle</h4>
@@ -501,8 +546,20 @@
                     </div>
                     <div id="editProfileMsg" style="font-size: 13px; margin-bottom: 10px; font-weight: bold;"></div>
                     <button class="btn-submit" id="saveProfileChangesBtn" style="padding: 10px; font-size: 14px;">Değişiklikleri Kaydet</button>
+                    <a class="btn-submit admin-dashboard-link hidden" id="adminDashboardLink" href="adminpaneli.html">✦ Yönetim Merkezini Aç</a>
                     <button class="btn-submit" id="logoutProfileBtn" style="background: #555; margin-top: 10px; padding: 10px; font-size: 14px;">Çıkış Yap</button>
+                    <button class="btn-submit account-delete-btn hidden" id="deleteOwnAccountBtn" type="button">Hesabımı Sil</button>
                 </div>
+                <section class="profile-card traveler-profile-card">
+                    <h4>Yolcu Profillerim</h4>
+                    <p class="profile-helper">Sık kullandığınız yolcuları kaydedin. Kart ve pasaport numaraları bu demo sitede güvenli biçimde saklanamadığından alınmaz.</p>
+                    <form id="travelerForm">
+                        <label>Yolcu adı soyadı<input id="travelerName" required maxlength="80"></label>
+                        <label>Yakınlık / yolcu türü<select id="travelerType"><option>Yetişkin</option><option>Çocuk</option><option>Bebek</option><option>Aile üyesi</option></select></label>
+                        <button class="btn-select" type="submit">Yolcu profili ekle</button>
+                    </form>
+                    <div id="travelerList" class="profile-record-list"></div>
+                </section>
             </div>
 
             <div class="profile-main">
@@ -546,6 +603,23 @@
                         <h3>KTD Puan Harcamaları</h3>
                         <div id="pointsSpendingList" class="points-spending-list"></div>
                     </div>
+                </section>
+                <section class="profile-card profile-extra-card">
+                    <h3>Kampanya ve Kupon Geçmişi</h3>
+                    <p class="profile-helper">Kuponlarınızın kullanım ve iade durumlarını buradan takip edin.</p>
+                    <div id="couponHistoryList" class="points-spending-list"></div>
+                </section>
+                <section class="profile-card profile-extra-card">
+                    <h3>Havalimanı Transferi</h3>
+                    <p class="profile-helper">Transfer isteğiniz demo olarak hesabınıza kaydedilir.</p>
+                    <form id="transferForm" class="profile-inline-form">
+                        <label>Alış noktası<input id="transferFrom" required placeholder="Havalimanı / adres"></label>
+                        <label>Varış noktası<input id="transferTo" required placeholder="Otel / adres"></label>
+                        <label>Tarih ve saat<input id="transferDate" type="datetime-local" required></label>
+                        <label>Transfer türü<select id="transferKind"><option>Paylaşımlı servis</option><option>Özel araç</option><option>Aile aracı</option></select></label>
+                        <button class="btn-submit" type="submit">Transfer talebi oluştur</button>
+                    </form>
+                    <div id="transferHistory" class="profile-record-list"></div>
                 </section>
             </div>
         </div>
@@ -628,6 +702,7 @@
                 <div class="ticket-row"><span>Uçak:</span><strong id="ticketAircraft"></strong></div>
                 <div class="ticket-row"><span>Koltuk:</span><strong id="ticketSeat"></strong></div>
                 <div class="ticket-row"><span>Yolcular:</span><strong id="ticketPassengers"></strong></div>
+                <div class="ticket-row"><span>Evcil Hayvan:</span><strong id="ticketPets"></strong></div>
                 <div class="ticket-row"><span>Toplam Tutar:</span><strong id="ticketTotal"></strong></div>
                 <div class="ticket-row" style="border:none; color:var(--brand-red); font-weight:bold;"><span>Kazanılan Puan:</span><strong>+150 KTD Puan</strong></div>
             </div>
@@ -660,11 +735,35 @@
                     <div class="bp-item"><label>Koltuk</label><strong id="bpSeat" style="color: var(--brand-red); font-size: 20px;"></strong></div>
                     <div class="bp-item"><label>Kapı</label><strong id="bpGate"></strong></div>
                 </div>
+                <div class="bp-row">
+                    <div class="bp-item"><label>Bagaj durumu</label><strong id="bpBaggageStatus"></strong></div>
+                    <div class="bp-item"><label>Bagaj etiketi</label><strong id="bpBaggageTag"></strong></div>
+                </div>
+                <div class="bp-row">
+                    <div class="bp-item"><label>Evcil hayvan</label><strong id="bpPets">Yok</strong></div>
+                    <div class="bp-item"><label>Yolcu sayısı</label><strong id="bpPassengerCount"></strong></div>
+                </div>
                 <div class="bp-barcode">
                     <i class="fas fa-barcode" style="font-size: 50px; letter-spacing: 5px;"></i>
                     <p style="font-size: 10px; margin-top: 5px;">KTD AIRLINES - GÜVENLİ UÇUŞLAR DİLER</p>
                 </div>
             </div>
+            <button type="button" class="btn-submit" id="downloadBoardingPass">Biniş kartını indir / yazdır</button>
+        </div>
+    </div>
+
+    <div class="modal" id="changeTicketModal">
+        <div class="modal-content" style="max-width:520px">
+            <button class="modal-close" type="button" id="closeChangeTicket">×</button>
+            <h2 style="color:var(--brand-red);margin-bottom:8px">Rezervasyonu Değiştir</h2>
+            <p id="changeTicketRoute" class="profile-helper"></p>
+            <form id="changeTicketForm" class="profile-inline-form">
+                <label>Yeni tarih<input id="changeTicketDate" type="date" required></label>
+                <label>Yeni saat<select id="changeTicketTime"><option>08:00</option><option>10:30</option><option>13:00</option><option>16:30</option><option>20:00</option></select></label>
+                <label>Yeni koltuk<select id="changeTicketSeat"><option>1A</option><option>6A</option><option>12C</option><option>18D</option><option>24F</option><option>30C</option></select></label>
+                <div id="changeTicketFare" class="change-fare"></div>
+                <button class="btn-submit" type="submit">Değişikliği onayla</button>
+            </form>
         </div>
     </div>
 
@@ -781,6 +880,7 @@
                 </select>
                 <small id="couponMsg" style="display:none; margin-top:5px; font-weight:bold;"></small>
             </div>
+            <div class="input-group"><label>Yolcu Adı Soyadı</label><input type="text" id="passengerFullName" placeholder="Bilette görünecek yolcu adı" required></div>
             <div class="input-group"><label>TC Kimlik No</label><input type="text" id="tcNo" placeholder="11 haneli kimlik numaranız" maxlength="11"></div>
             <div class="input-group"><label>Kart Üzerindeki İsim</label><input type="text" id="cardName" placeholder="Ad Soyad"></div>
             <div class="input-group"><label>Kart Numarası</label><input type="text" id="cardNumber" placeholder="0000 0000 0000 0000"></div>
@@ -817,10 +917,72 @@
                 <p><strong>📞 Çağrı Merkezi:</strong> 444 0 849</p>
                 <p><strong>📧 E-posta:</strong> destek@ktdairlines.com</p>
             </div>
+
             <div class="input-group" style="margin-top:20px;">
                 <textarea id="contactMessage" rows="4" placeholder="Mesajınız..." style="width:100%; padding:12px; border-radius:10px; border:1px solid var(--border); background:var(--bg); color:var(--text); outline:none;"></textarea>
             </div>
             <button class="btn-submit" onclick="alert('Mesajınız gönderildi!'); document.getElementById('contactModal').classList.remove('active');">Gönder</button>
+        </div>
+    </div>
+
+    <div class="modal" id="ratingModal" aria-labelledby="ratingModalTitle" aria-modal="true" role="dialog">
+        <div class="modal-content rating-modal-content">
+            <button class="modal-close" id="closeRatingModal" type="button" aria-label="Kapat">×</button>
+            <span class="rating-kicker">KTD AIRLINES · GERİ BİLDİRİM</span>
+            <h2 id="ratingModalTitle">Deneyiminizi paylaşın</h2>
+            <p class="profile-helper">Oyunuzu verin, yorum ve önerilerinizle daha iyisini yapalım.</p>
+            <form id="ratingForm">
+                <fieldset class="rating-fieldset">
+                    <legend>Deneyiminizi 1 ile 5 yıldız arasında puanlayın</legend>
+                    <div class="rating-stars" role="radiogroup" aria-label="1 ile 5 yıldız arası puan">
+                        <button type="button" class="rating-star" data-rating="1" role="radio" aria-checked="false" aria-label="1 yıldız">★</button>
+                        <button type="button" class="rating-star" data-rating="2" role="radio" aria-checked="false" aria-label="2 yıldız">★</button>
+                        <button type="button" class="rating-star" data-rating="3" role="radio" aria-checked="false" aria-label="3 yıldız">★</button>
+                        <button type="button" class="rating-star" data-rating="4" role="radio" aria-checked="false" aria-label="4 yıldız">★</button>
+                        <button type="button" class="rating-star" data-rating="5" role="radio" aria-checked="false" aria-label="5 yıldız">★</button>
+                    </div>
+
+                    <output id="ratingValue" aria-live="polite">Henüz puan verilmedi</output>
+                </fieldset>
+                <label for="ratingComment">Yorumunuz</label>
+                <textarea id="ratingComment" rows="3" maxlength="500" required placeholder="Deneyiminizi kısaca anlatın..."></textarea>
+                <label for="ratingSuggestion">Öneriniz</label>
+                <textarea id="ratingSuggestion" rows="3" maxlength="500" required placeholder="Sitemizde neyi geliştirebiliriz?"></textarea>
+                <p id="ratingFormMessage" class="rating-form-message" aria-live="polite"></p>
+                <button class="btn-submit" type="submit">Geri bildirimi gönder</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="modal" id="logoutConfirmModal" role="dialog" aria-modal="true" aria-labelledby="logoutConfirmTitle">
+        <div class="modal-content logout-confirm-modal">
+            <span class="rating-kicker">HESAP OTURUMU</span>
+            <h2 id="logoutConfirmTitle">Hesabınızdan çıkış yapacak mısınız?</h2>
+            <p>Oturumu kapattığınızda tekrar giriş yapmanız istenebilir.</p>
+            <div class="logout-confirm-actions">
+                <button type="button" class="logout-no-btn" id="logoutCancelBtn">Hayır</button>
+                <button type="button" class="logout-yes-btn" id="logoutConfirmBtn">Evet, çıkış yap</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal" id="logoutSuccessModal" role="dialog" aria-modal="true" aria-labelledby="logoutSuccessTitle">
+        <div class="modal-content logout-success-modal">
+            <div class="logout-success-icon">✓</div>
+            <h2 id="logoutSuccessTitle">Hesaptan çıkış yapıldı</h2>
+            <p>Ana sayfaya yönlendiriliyorsunuz...</p>
+        </div>
+
+        <div class="modal" id="deleteAccountModal" role="dialog" aria-modal="true" aria-labelledby="deleteAccountTitle">
+            <div class="modal-content logout-confirm-modal">
+                <span class="rating-kicker">HESAP YÖNETİMİ</span>
+                <h2 id="deleteAccountTitle">Hesabınızı ve ilişkili kayıtları silmek istiyor musunuz?</h2>
+                <p>Bu işlem geri alınamaz. Profiliniz, puanlarınız, biletleriniz, kuponlarınız ve tercih kayıtlarınız bu tarayıcıdan silinecek.</p>
+                <div class="logout-confirm-actions">
+                    <button type="button" class="logout-no-btn" id="cancelDeleteAccountBtn">Vazgeç</button>
+                    <button type="button" class="logout-yes-btn account-delete-confirm-btn" id="confirmDeleteAccountBtn">Hesabımı sil</button>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -837,38 +999,31 @@
         </div>
     </div>
 
-    <!-- ÇEREZ AYARLARI MODALI -->
+    <!-- GİZLİLİK VE YEREL DEPOLAMA BİLGİLENDİRMESİ -->
     <div class="modal" id="termsModal">
         <div class="modal-content" style="max-width: 520px;">
             <button class="modal-close" onclick="document.getElementById('termsModal').classList.remove('active')" aria-label="Kapat">×</button>
-            <h2 style="color: var(--brand-red); margin-bottom: 15px;">Çerez Ayarlarınızı Seçin</h2>
-            <p style="font-size: 14px; color: var(--text-light); margin-bottom: 15px;">Zorunlu çerezler oturum ve tema tercihi gibi temel işlevler için gereklidir. Pazarlama çerezleri bu demo sitede kullanılmaz.</p>
-            <label style="display:flex; gap:10px; align-items:center; margin-bottom:12px;">
-                <input type="checkbox" checked disabled> Zorunlu çerezler
-            </label>
-            <label style="display:flex; gap:10px; align-items:center; margin-bottom:12px;">
-                <input type="checkbox" id="performanceCookieOption" checked> Performans çerezleri
-            </label>
-            <label style="display:flex; gap:10px; align-items:center; margin-bottom:20px;">
-                <input type="checkbox" id="marketingCookieOption"> Pazarlama çerezleri
-            </label>
-            <button class="btn-submit" onclick="acceptCookies(true); document.getElementById('termsModal').classList.remove('active');">Tercihleri Kaydet</button>
-            <a href="sartlar.html" target="_blank" style="display:block; text-align:center; margin-top:12px; color:var(--brand-red); font-weight:700;">Çerez Politikasını İncele</a>
+            <h2 style="color: var(--brand-red); margin-bottom: 15px;">Gizlilik ve tarayıcı kayıtları</h2>
+            <p style="font-size: 14px; color: var(--text-light); margin-bottom: 15px;">Bu demo; oturum, tema tercihi ve örnek site kayıtlarını tarayıcınızdaki localStorage alanında tutar. Bu, çerez değildir. Site sahibi tarafından işletilen analiz veya reklam çerezi kullanılmaz; harici font ve QR kaynakları için <a href="sartlar.html#ucuncu-taraf" target="_blank" rel="noopener noreferrer">Harici hizmetler</a> açıklamasını inceleyin.</p>
+            <p style="font-size: 14px; color: var(--text-light); margin-bottom: 20px;">Bu tercih bildirimi seçiminizi yalnızca bu tarayıcıda hatırlar. Lütfen gerçek parola veya hassas kişisel bilgi girmeyin.</p>
+            <button class="btn-submit" onclick="document.getElementById('termsModal').classList.remove('active');">Kapat</button>
+            <a href="sartlar.html#depolama" target="_blank" rel="noopener noreferrer" style="display:block; text-align:center; margin-top:12px; color:var(--brand-red); font-weight:700;">Gizlilik ve depolama açıklamasını incele</a>
         </div>
     </div>
 
-    <!-- ÇEREZ ONAY BANDI -->
+    <!-- GİZLİLİK BİLGİLENDİRME BANDI -->
     <div class="cookie-banner" id="cookieBanner">
         <div class="cookie-content">
-            <h3>🍪 Gizlilik ve Çerez Tercihleri</h3>
-            <p>Web sitemizi ziyaret ettiğinizde, deneyiminizi iyileştirmek, site trafiğini analiz etmek ve size özel içerikler sunmak amacıyla çerezler (cookies) kullanıyoruz. Zorunlu çerezler sitenin düzgün çalışması için gereklidir ve devre dışı bırakılamaz. Detaylı bilgi için <a href="sartlar.html" target="_blank">Çerez Politikamızı</a> inceleyebilirsiniz. Lütfen tercihlerinizi belirleyin.</p>
+            <h3>Gizlilik ve tarayıcı kayıtları</h3>
+            <p>Bu demo; oturum ve örnek kayıtları tarayıcınızda saklar. Site sahibi tarafından işletilen analiz veya reklam çerezi kullanmaz. Harici font ve QR servisleri hakkında ayrıntı için <a href="sartlar.html#depolama" target="_blank" rel="noopener noreferrer">gizlilik ve depolama açıklamasını</a> inceleyin. Gerçek parola veya hassas bilgi girmeyin.</p>
             <div class="cookie-buttons">
-                <button class="btn-cookie-settings" onclick="document.getElementById('termsModal').classList.add('active')">Çerezleri Yönet</button>
-                <button class="btn-cookie-reject" onclick="acceptCookies(false)">Yalnızca Zorunlu Olanlar</button>
-                <button class="btn-cookie-accept" onclick="acceptCookies(true)">Hepsini Kabul Et</button>
+                <button class="btn-cookie-settings" onclick="document.getElementById('termsModal').classList.add('active')">Ayrıntılar</button>
+                <button class="btn-cookie-accept" onclick="acceptCookies(false)">Anladım</button>
             </div>
+
         </div>
     </div>
+    <a class="floating-admin-link hidden" id="floatingAdminLink" href="adminpaneli.html">✦ Yönetim Paneli</a>
 
     <!-- MOBİL UYGULAMA (QR KOD) KISMI -->
     <div class="mobile-app-section">
@@ -926,7 +1081,7 @@
                 <h4>Sosyal Medya</h4>
                 <div class="social-links">
                     <a href="https://instagram.com" target="_blank" class="social-btn ig" title="Instagram"><i class="fab fa-instagram"></i></a>
-                    <a href="https://x.com" target="_blank" class="social-btn tw" title="X (Twitter)"><i class="fab fa-x-twitter"></i></a>
+                    <a href="https://x.com" target="_blank" rel="noopener noreferrer" class="social-btn tw" title="X (Twitter)" aria-label="X (Twitter)"><span class="x-logo" aria-hidden="true">𝕏</span></a>
                     <a href="https://linkedin.com" target="_blank" class="social-btn in" title="LinkedIn"><i class="fab fa-linkedin-in"></i></a>
                     <a href="https://youtube.com" target="_blank" class="social-btn yt" title="YouTube"><i class="fab fa-youtube"></i></a>
                     <a href="https://tiktok.com" target="_blank" class="social-btn tt" title="TikTok"><i class="fab fa-tiktok"></i></a>
@@ -947,7 +1102,7 @@
             <a href="sartlar.html" target="_blank">Gizlilik ve Çerez Politikası</a>
             <a href="sartlar.html" target="_blank">Yasal Uyarı</a>
             <a href="sartlar.html" target="_blank">Yolcu Hakları</a>
-            <a href="javascript:void(0)" onclick="document.getElementById('cookieBanner').style.display = 'block';">Çerez Ayarlarını Değiştir</a>
+            <a href="javascript:void(0)" onclick="document.getElementById('cookieBanner').style.display = 'block';">Gizlilik bilgisini yeniden göster</a>
         </div>
 
         <div class="footer-bottom">

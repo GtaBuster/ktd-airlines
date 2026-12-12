@@ -1,12 +1,47 @@
 document.addEventListener('DOMContentLoaded', () => {
+    const savedDesign = (() => {
+        try { return JSON.parse(localStorage.getItem('ktd_design_config') || 'null'); }
+        catch (error) { console.error('Görünüm ayarı okunamadı:', error); return null; }
+    })();
+    const operationConfig = (() => {
+        try { return JSON.parse(localStorage.getItem('ktd_operation_config') || 'null') || {}; }
+        catch (error) { console.error('Operasyon ayarı okunamadı:', error); return {}; }
+    })();
+    if (savedDesign) {
+        const root = document.documentElement;
+        if (savedDesign.brand) root.style.setProperty('--brand-red', savedDesign.brand);
+        if (savedDesign.dark) root.style.setProperty('--brand-dark', savedDesign.dark);
+        if (savedDesign.accent) root.style.setProperty('--brand-yellow', savedDesign.accent);
+        if (savedDesign.font) document.body.style.fontFamily = `${savedDesign.font}, sans-serif`;
+        if (savedDesign.radius) root.style.setProperty('--admin-card-radius', `${Number(savedDesign.radius)}px`);
+    }
+    const showSiteToast = message => {
+        let toast = document.getElementById('siteToast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'siteToast';
+            toast.className = 'site-toast';
+            toast.setAttribute('role', 'status');
+            toast.setAttribute('aria-live', 'polite');
+            document.body.appendChild(toast);
+        }
+        toast.textContent = message;
+        toast.classList.add('visible');
+        clearTimeout(toast.hideTimer);
+        toast.hideTimer = setTimeout(() => toast.classList.remove('visible'), 4200);
+    };
+    const setPageTheme = page => {
+        document.body.classList.remove('view-profile', 'view-fleet', 'view-booking');
+        if (page) document.body.classList.add(`view-${page}`);
+    };
 
     // ================== BİLDİRİM YÖNETİMİ ==================
     const defaultNotifications = [
         { id: 1, icon: 'fa-envelope', text: 'E-postanı doğrula' },
-        { id: 2, icon: 'fa-plane', text: 'Hazır mısın? Uçuş ayarla' },
-        { id: 3, icon: 'fa-compass', text: 'Keşfet: Yeni rotalar' },
-        { id: 4, icon: 'fa-star', text: 'KTD Puan fırsatları' },
-        { id: 5, icon: 'fa-tag', text: 'Sana özel indirimler' }
+        { id: 2, icon: 'fa-plane', text: 'Uçuş değişiklikleri bu alanda gösterilir.' },
+        { id: 3, icon: 'fa-ticket', text: 'Check-in uçuşunuzdan 24 saat önce açılır.' },
+        { id: 4, icon: 'fa-star', text: 'KTD Puan fırsatlarını kaçırmayın.' },
+        { id: 5, icon: 'fa-tag', text: 'Yeni kampanya bildirimleri burada görünür.' }
     ];
     let notifications = [];
 
@@ -74,6 +109,23 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         }
     }
+    const pushNotification = (text, icon = 'fa-bell', username = currentUser?.username) => {
+        if (!username) return;
+        const key = `ktd_notifications_${encodeURIComponent(username)}`;
+        let items = [];
+        try {
+            const stored = JSON.parse(localStorage.getItem(key) || '[]');
+            if (Array.isArray(stored)) items = stored;
+        } catch (error) {
+            console.error('Bildirim listesi okunamadı:', error);
+        }
+        items.unshift({ id: `notification-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, icon, text, createdAt: new Date().toISOString() });
+        localStorage.setItem(key, JSON.stringify(items));
+        if (currentUser?.username === username) {
+            notifications = items;
+            renderNotifications();
+        }
+    };
     // ================== HEADER KÜÇÜLME EFEKTİ ==================
     const mainHeader = document.getElementById('mainHeader');
     window.addEventListener('scroll', () => {
@@ -260,8 +312,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     : `${prize.discount} TL İndirim Kazandınız!`;
             winDesc.innerHTML = `Kupon Kodunuz: <strong style="color:var(--brand-red); font-size:16px;">${coupon.code}</strong><br>Uçuş rezervasyonunda ödeme adımında kullanabilirsiniz.`;
             document.getElementById('copyWheelCouponBtn').classList.remove('hidden');
-            notifications.unshift({ id: Date.now(), icon: 'fa-ticket', text: `${winText} Kupon: ${coupon.code}` });
-            renderNotifications();
+            pushNotification(`${winText} Kupon: ${coupon.code}`, 'fa-ticket');
         } else if (prize.type === 'joker') {
             const state = getWheelState();
             if (state.spins === 1) {
@@ -272,8 +323,7 @@ document.addEventListener('DOMContentLoaded', () => {
             winDesc.textContent = state.spins === 1
                 ? 'Bugün bir kez daha çarkı çevirebilirsiniz. Bildirimlerinize de eklendi.'
                 : 'Joker hakkınız kullanıldı. Yarın tekrar deneyin.';
-            notifications.unshift({ id: Date.now(), icon: 'fa-wand-magic-sparkles', text: 'Joker kazandınız! Bugün çarkı bir kez daha çevirebilirsiniz.' });
-            renderNotifications();
+            pushNotification('Joker kazandınız! Bugün çarkı bir kez daha çevirebilirsiniz.', 'fa-wand-magic-sparkles');
             if (notifDropdown) notifDropdown.classList.add('active');
         }
 
@@ -312,6 +362,8 @@ document.addEventListener('DOMContentLoaded', () => {
     // ================== YOLCU SAYISI ==================
     let adults = 1;
     let children = 0;
+    let cats = 0;
+    let dogs = 0;
     
     window.togglePassengerMenu = () => {
         const menu = document.getElementById('passengerMenu');
@@ -329,11 +381,25 @@ document.addEventListener('DOMContentLoaded', () => {
             if (children < 0) children = 0;
             if (children > 8) children = 8;
             document.getElementById('childCount').textContent = children;
+        } else if (type === 'cat') {
+            cats += change;
+            if (cats < 0) cats = 0;
+            if (cats > 4) cats = 4;
+            document.getElementById('catCount').textContent = cats;
+        } else if (type === 'dog') {
+            dogs += change;
+            if (dogs < 0) dogs = 0;
+            if (dogs > 4) dogs = 4;
+            document.getElementById('dogCount').textContent = dogs;
         }
         
         const totalPassengers = adults + children;
         let summary = `${totalPassengers} Yolcu`;
         if (children > 0) summary += ` (${adults} yetişkin, ${children} çocuk)`;
+        const petParts = [];
+        if (cats > 0) petParts.push(`${cats} kedi`);
+        if (dogs > 0) petParts.push(`${dogs} köpek`);
+        if (petParts.length) summary += ` · ${petParts.join(', ')}`;
         document.getElementById('passengerSummary').textContent = summary;
     };
 
@@ -353,6 +419,12 @@ document.addEventListener('DOMContentLoaded', () => {
         { from: "Trabzon", to: "İstanbul", price: "750 TL", code: "KTDTRABZON", badge: "Yurt İçi", img: "ucak.png" },
         { from: "İstanbul", to: "Roma", price: "2.800 TL", code: "KTROMA", badge: "Kültür Turu", img: "ucak.png" }
     ];
+    try {
+        const managedCampaigns = JSON.parse(localStorage.getItem('ktd_campaigns') || 'null');
+        if (Array.isArray(managedCampaigns)) campaigns.splice(0, campaigns.length, ...managedCampaigns);
+    } catch (error) {
+        console.error('Yönetilen kampanyalar okunamadı:', error);
+    }
 
     const coupons = [
         { code: "KTDYILBASI", desc: "500 TL Yılbaşı İndirimi" },
@@ -381,6 +453,20 @@ document.addEventListener('DOMContentLoaded', () => {
         { model: "Airbus A380-800", code: "KTD-011", capacity: 500, image: "ucak.png", status: "Pasif (Yıllık Bakım)", speed: "900 km/s", hours: "Bakımda", desc: "Dünyanın en büyük yolcu uçağı, çift katlı." },
         { model: "Boeing 767-300ER", code: "KTD-012", capacity: 269, image: "ucak.png", status: "Aktif", speed: "850 km/s", hours: "06:00 - 22:00", desc: "Orta-kısa menzil, geniş gövde." }
     ];
+    try {
+        const managedFleet = JSON.parse(localStorage.getItem('ktd_fleet_config') || 'null');
+        if (Array.isArray(managedFleet)) {
+            managedFleet.forEach(item => {
+                const plane = fleet.find(existing => existing.code === item.code);
+                if (plane) {
+                    if (Number(item.capacity) > 0) plane.capacity = Number(item.capacity);
+                    if (item.status) plane.status = item.status;
+                }
+            });
+        }
+    } catch (error) {
+        console.error('Yönetilen filo ayarları okunamadı:', error);
+    }
 
     let isUserLoggedIn = false;
     let currentUser = null;
@@ -429,6 +515,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const index = users.findIndex(user => user.username === currentUser.username);
         if (index >= 0) {
             users[index] = { ...users[index], ...currentUser };
+            if (!currentUser.profilePhoto) delete users[index].profilePhoto;
             localStorage.setItem('ktd_users', JSON.stringify(users));
         }
         localStorage.setItem('ktd_active_user', JSON.stringify(currentUser));
@@ -457,6 +544,22 @@ document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('[data-tr]').forEach(el => {
             el.textContent = el.getAttribute(`data-${lang}`);
         });
+        if (lang === 'tr') {
+            try {
+                const content = JSON.parse(localStorage.getItem('ktd_site_content') || 'null');
+                if (content) {
+                    if (content.title) document.getElementById('heroTitle').textContent = content.title;
+                    if (content.subtitle) document.getElementById('heroSubtitle').textContent = content.subtitle;
+                    if (content.bookLabel) document.getElementById('navBook').textContent = content.bookLabel;
+                    if (content.email) document.querySelectorAll('a[href^="mailto:"]').forEach(link => {
+                        link.href = `mailto:${content.email}`;
+                        if (link.textContent.includes('@')) link.textContent = content.email;
+                    });
+                }
+            } catch (error) {
+                console.error('Sayfa içeriği okunamadı:', error);
+            }
+        }
         document.getElementById('currentLang').textContent = lang.toUpperCase();
         localStorage.setItem('ktd_lang', lang);
     }
@@ -567,6 +670,19 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnProfile = document.getElementById('userProfileBtn');
     const milesBadge = document.getElementById('milesBadge');
 
+    const renderProfileAvatar = () => {
+        const image = document.getElementById('profileAvatarImage');
+        const fallback = document.getElementById('profileAvatarFallback');
+        const removeButton = document.getElementById('removeProfilePhoto');
+        if (!image || !fallback) return;
+        const photo = currentUser?.profilePhoto;
+        image.classList.toggle('hidden', !photo);
+        fallback.classList.toggle('hidden', Boolean(photo));
+        if (photo) image.src = photo;
+        else image.removeAttribute('src');
+        removeButton?.classList.toggle('hidden', !photo);
+    };
+
     function updateUIForUser() {
         if (currentUser) {
             document.body.classList.add('user-logged-in');
@@ -576,9 +692,17 @@ document.addEventListener('DOMContentLoaded', () => {
             isUserLoggedIn = true;
             if(currentUser.points !== undefined) {
                 milesBadge.style.display = 'block';
-                milesBadge.innerHTML = `⭐ ${currentUser.points} KTD Puan`;
+                milesBadge.innerHTML = currentUser.admin
+                    ? '⭐ ∞ Sınırsız KTD Puan'
+                    : `⭐ ${currentUser.points} KTD Puan`;
+                milesBadge.setAttribute('aria-label', currentUser.admin ? 'Sınırsız KTD puan' : `${currentUser.points} KTD puan`);
             }
             document.body.classList.toggle('admin-mode', Boolean(currentUser.admin));
+            const adminLink = document.getElementById('adminDashboardLink');
+            if (adminLink) adminLink.classList.toggle('hidden', !currentUser.admin);
+            document.getElementById('floatingAdminLink')?.classList.toggle('hidden', !currentUser.admin);
+            document.getElementById('deleteOwnAccountBtn')?.classList.toggle('hidden', Boolean(currentUser.admin));
+            renderProfileAvatar();
             loadNotifications();
             renderNotifications();
         } else {
@@ -588,9 +712,14 @@ document.addEventListener('DOMContentLoaded', () => {
             milesBadge.style.display = 'none';
             isUserLoggedIn = false;
             document.body.classList.remove('admin-mode');
+            document.getElementById('adminDashboardLink')?.classList.add('hidden');
+            document.getElementById('floatingAdminLink')?.classList.add('hidden');
+            document.getElementById('deleteOwnAccountBtn')?.classList.add('hidden');
+            renderProfileAvatar();
             notifications = [];
             renderNotifications();
         }
+        window.dispatchEvent(new Event('ktd-user-state-change'));
         updateWheelButton();
     }
     updateUIForUser();
@@ -632,7 +761,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const renderPointsStore = () => {
         if (!currentUser) return;
         const balance = Number(currentUser.points) || 0;
-        document.getElementById('storePointsBalance').textContent = balance.toLocaleString('tr-TR');
+        document.getElementById('storePointsBalance').textContent = currentUser.admin ? '∞ Sınırsız' : balance.toLocaleString('tr-TR');
         const list = document.getElementById('pointsSpendingList');
         const records = readUserRecords('point_redemptions').slice().reverse();
         list.replaceChildren();
@@ -696,12 +825,12 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('claimRewardBtn').addEventListener('click', () => {
         if (!currentUser || !selectedReward) return;
         const balance = Number(currentUser.points) || 0;
-        if (balance < selectedReward.points) {
+        if (!currentUser.admin && balance < selectedReward.points) {
             alert(`Bu ödül için ${selectedReward.points.toLocaleString('tr-TR')} puan gerekiyor.`);
             return;
         }
         if (!window.confirm(`${selectedReward.label} ödülünü ${selectedReward.points.toLocaleString('tr-TR')} KTD puan karşılığında almak istediğinizden emin misiniz?`)) return;
-        currentUser.points = balance - selectedReward.points;
+        if (!currentUser.admin) currentUser.points = balance - selectedReward.points;
         let rewardDetails = { ...selectedReward };
         if (selectedReward.type === 'coupon') {
             const coupon = createUserCoupon({
@@ -727,6 +856,7 @@ document.addEventListener('DOMContentLoaded', () => {
         writeUserRecords('point_redemptions', redemptions);
         persistCurrentUser();
         renderPointsStore();
+        pushNotification(`${selectedReward.label} ödülünüz hazır.`, 'fa-star');
         document.getElementById('pointsRewardModal').classList.remove('active');
         alert(`Tebrikler! ${selectedReward.label}${rewardDetails.code ? ` (${rewardDetails.code})` : ''} ödülünüz hazır. Güzel günlerde kullanın!`);
     });
@@ -855,7 +985,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return true;
         };
         document.getElementById('searchFlightBtn').addEventListener('click', () => {
-            if (recordFlightSearch()) startBooking();
+            if (recordFlightSearch()) showFlightComparison(fromSelect.value, toSelect.value, document.getElementById('departDate').value);
         });
         document.getElementById('hotelSearchBtn').addEventListener('click', () => {
             if (recordFlightSearch()) {
@@ -873,6 +1003,75 @@ document.addEventListener('DOMContentLoaded', () => {
             toSelect.value = temp;
         });
     }
+
+    function showFlightComparison(from, to, dateValue) {
+        const comparison = document.getElementById('flightComparison');
+        const base = Math.floor(Math.random() * 2500) + 2500;
+        const offers = [
+            { name: 'Ekonomi · Direkt', duration: '3 sa 45 dk', stops: 'Aktarmasız', fare: base },
+            { name: 'Esnek · Direkt', duration: '3 sa 45 dk', stops: 'Değişiklik hakkı dahil', fare: base + 650 },
+            { name: 'Avantaj · 1 aktarma', duration: '5 sa 20 dk', stops: '1 aktarma', fare: Math.max(900, base - 380) }
+        ];
+        comparison.replaceChildren();
+        const title = document.createElement('h3');
+        title.textContent = `${from} → ${to} · Uçuş seçenekleri`;
+        const grid = document.createElement('div');
+        grid.className = 'flight-comparison-grid';
+        offers.forEach(offer => {
+            const card = document.createElement('article');
+            card.className = 'flight-offer';
+            const price = document.createElement('strong');
+            price.textContent = `${offer.fare.toLocaleString('tr-TR')} TL`;
+            const name = document.createElement('span');
+            name.textContent = offer.name;
+            const route = document.createElement('span');
+            route.textContent = `${offer.duration} · ${offer.stops}`;
+            const choose = document.createElement('button');
+            choose.type = 'button';
+            choose.textContent = 'Bu uçuşu seç';
+            choose.addEventListener('click', () => {
+                const formattedDate = dateValue
+                    ? new Date(`${dateValue}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })
+                    : '15 Kasım 2026';
+                startBooking(from, to, formattedDate, 'Boeing 787-9 Dreamliner (KTD-001)', offer.fare);
+            });
+            card.append(price, name, route, choose);
+            grid.appendChild(card);
+        });
+        comparison.append(title, grid);
+        comparison.classList.remove('hidden');
+
+        const alerts = readStoredArray('ktd_price_alerts');
+        let changed = false;
+        alerts.forEach(alert => {
+            if (!alert.triggeredAt && alert.from === from && alert.to === to && base <= Number(alert.target)) {
+                alert.triggeredAt = new Date().toISOString();
+                pushNotification(`${from} → ${to} uçuş fiyatı hedefinizin altına düştü: ${base.toLocaleString('tr-TR')} TL.`, 'fa-bell', alert.username);
+                changed = true;
+            }
+        });
+        if (changed) localStorage.setItem('ktd_price_alerts', JSON.stringify(alerts));
+        comparison.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    document.getElementById('priceAlertForm').addEventListener('submit', event => {
+        event.preventDefault();
+        if (!currentUser || currentUser.admin) {
+            alert('Fiyat uyarısı kurmak için yolcu hesabıyla giriş yapın.');
+            return;
+        }
+        const target = Number(document.getElementById('priceAlertTarget').value);
+        if (!Number.isFinite(target) || target <= 0) return alert('Geçerli bir fiyat hedefi girin.');
+        const alerts = readStoredArray('ktd_price_alerts');
+        const from = fromSelect.value;
+        const to = toSelect.value;
+        if (from === to) return alert('Kalkış ve varış noktaları farklı olmalıdır.');
+        const existing = alerts.find(alert => alert.username === currentUser.username && alert.from === from && alert.to === to && !alert.triggeredAt);
+        if (existing) existing.target = target;
+        else alerts.push({ id: `price-alert-${Date.now()}`, username: currentUser.username, from, to, target, createdAt: new Date().toISOString() });
+        localStorage.setItem('ktd_price_alerts', JSON.stringify(alerts));
+        document.getElementById('priceAlertMessage').textContent = `${from} → ${to} için ${target.toLocaleString('tr-TR')} TL hedefi kaydedildi. Fiyat kontrolü arama sırasında yapılır (demo).`;
+    });
 
     // ================== KAMPANYALAR ==================
     const track = document.getElementById('campaignTrack');
@@ -909,14 +1108,38 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const prevBtn = document.getElementById('prevCampaign');
     const nextBtn = document.getElementById('nextCampaign');
+    let campaignAutoTimer = null;
+    let campaignResumeTimer = null;
+    let campaignDirection = 1;
     const scrollCampaigns = direction => {
         if (!track) return;
         const card = track.querySelector('.price-card');
         const distance = card ? card.getBoundingClientRect().width + 20 : 300;
-        track.scrollBy({ left: direction * distance, behavior: 'smooth' });
+        const maxScroll = track.scrollWidth - track.clientWidth;
+        if (direction > 0 && track.scrollLeft >= maxScroll - 4) track.scrollTo({ left: 0, behavior: 'smooth' });
+        else if (direction < 0 && track.scrollLeft <= 4) track.scrollTo({ left: maxScroll, behavior: 'smooth' });
+        else track.scrollBy({ left: direction * distance, behavior: 'smooth' });
     };
-    if(prevBtn) prevBtn.addEventListener('click', () => scrollCampaigns(-1));
-    if(nextBtn) nextBtn.addEventListener('click', () => scrollCampaigns(1));
+    const startCampaignAuto = () => {
+        if (campaignAutoTimer) clearInterval(campaignAutoTimer);
+        campaignAutoTimer = setInterval(() => scrollCampaigns(campaignDirection), 3500);
+    };
+    const pauseCampaignAuto = () => {
+        if (campaignAutoTimer) clearInterval(campaignAutoTimer);
+        if (campaignResumeTimer) clearTimeout(campaignResumeTimer);
+        campaignResumeTimer = setTimeout(startCampaignAuto, 3000);
+    };
+    if(prevBtn) prevBtn.addEventListener('click', () => {
+        campaignDirection = -1;
+        scrollCampaigns(-1);
+        pauseCampaignAuto();
+    });
+    if(nextBtn) nextBtn.addEventListener('click', () => {
+        campaignDirection = 1;
+        scrollCampaigns(1);
+        pauseCampaignAuto();
+    });
+    if (track) startCampaignAuto();
 
     // ================== İNDİRİM KODLARI ==================
     const couponGrid = document.getElementById('couponGrid');
@@ -959,6 +1182,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     const showFleetSection = () => {
+        setPageTheme('fleet');
         document.getElementById('mainHome').classList.add('hidden');
         document.getElementById('bookingWizard').classList.add('hidden');
         document.getElementById('profileSection').classList.add('hidden');
@@ -970,6 +1194,7 @@ document.addEventListener('DOMContentLoaded', () => {
     if(document.getElementById('quickFleet')) document.getElementById('quickFleet').addEventListener('click', showFleetSection);
     if(document.getElementById('footerFleet')) document.getElementById('footerFleet').addEventListener('click', showFleetSection);
     if(document.getElementById('backFromFleetBtn')) document.getElementById('backFromFleetBtn').addEventListener('click', () => {
+        setPageTheme('');
         document.getElementById('fleetSection').classList.add('hidden');
         document.getElementById('mainHome').classList.remove('hidden');
         window.scrollTo({top: 0, behavior: 'smooth'});
@@ -982,6 +1207,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         
+        setPageTheme('profile');
         document.getElementById('mainHome').classList.add('hidden');
         document.getElementById('bookingWizard').classList.add('hidden');
         document.getElementById('fleetSection').classList.add('hidden');
@@ -990,13 +1216,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
         document.getElementById('profileDisplayName').textContent = currentUser.name;
         document.getElementById('profileDisplayUsername').textContent = "@" + currentUser.username;
-        document.getElementById('profileDisplayPoints').textContent = `⭐ ${currentUser.points || 0} KTD Puan`;
+        document.getElementById('profileDisplayPoints').textContent = currentUser.admin
+            ? '⭐ ∞ Sınırsız KTD Puan'
+            : `⭐ ${currentUser.points || 0} KTD Puan`;
         document.getElementById('editName').value = currentUser.name;
         document.getElementById('editEmail').value = currentUser.email || '';
         document.getElementById('editPassword').value = '';
 
         renderTickets();
         renderPointsStore();
+        renderMembershipTier();
+        renderTravelerProfiles();
+        renderCouponHistory();
+        renderRecommendations();
+        renderTransferHistory();
     };
 
     if(btnProfile) btnProfile.addEventListener('click', showProfileSection);
@@ -1007,6 +1240,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }, 100);
     });
     if(document.getElementById('backFromProfileBtn')) document.getElementById('backFromProfileBtn').addEventListener('click', () => {
+        setPageTheme('');
         document.getElementById('profileSection').classList.add('hidden');
         document.getElementById('mainHome').classList.remove('hidden');
         window.scrollTo({top: 0, behavior: 'smooth'});
@@ -1050,6 +1284,18 @@ document.addEventListener('DOMContentLoaded', () => {
             });
             writeUserRecords('point_redemptions', redemptions);
         }
+        if (currentUser && Number(ticket.pointsEarned) > 0) {
+            const removedPoints = Number(ticket.pointsEarned);
+            currentUser.points = Math.max(0, (Number(currentUser.points) || 0) - removedPoints);
+            const redemptions = readUserRecords('point_redemptions');
+            redemptions.push({
+                reward: `İptal edilen ${ticket.pnr} biletinin kazanılmış puan düzeltmesi`,
+                points: removedPoints,
+                type: 'clawback',
+                createdAt: new Date().toISOString()
+            });
+            writeUserRecords('point_redemptions', redemptions);
+        }
 
         if (currentUser && ticket.couponId) {
             const coupons = readUserRecords('reward_coupons');
@@ -1074,8 +1320,15 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         localStorage.setItem('ktd_tickets', JSON.stringify(tickets));
-        if (currentUser && Number(ticket.pointsRedeemed) > 0) persistCurrentUser();
-        if (!document.getElementById('profileSection').classList.contains('hidden')) renderTickets();
+        if (currentUser && (Number(ticket.pointsRedeemed) > 0 || Number(ticket.pointsEarned) > 0)) persistCurrentUser();
+        if (currentUser && ticket.owner !== 'guest') pushNotification(`PNR ${ticket.pnr} iptal edildi. Ücret iadesi 2 iş günü içinde (demo).`, 'fa-rotate-left', ticket.owner);
+        if (!document.getElementById('profileSection').classList.contains('hidden')) {
+            renderTickets();
+            renderPointsStore();
+            renderCouponHistory();
+            renderMembershipTier();
+            renderRecommendations();
+        }
         alert(`Biletiniz iptal edildi. ${refundAmount.toLocaleString('tr-TR')} TL ücret iadeniz 2 iş günü içinde yapılacaktır. (Bu sitede ödeme/iade işlemi demo olarak gösterilir.)`);
         return true;
     };
@@ -1123,6 +1376,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <div class="ticket-detail-row"><span>Koltuk:</span><span>${t.seat}</span></div>
                 <div class="ticket-detail-row"><span>Uçak:</span><span>${t.aircraft}</span></div>
                 <div class="ticket-detail-row"><span>Yolcu Sayısı:</span><span>${t.adults} Yetişkin, ${t.children} Çocuk</span></div>
+                <div class="ticket-detail-row"><span>Evcil Hayvan:</span><span>${t.cats || 0} Kedi, ${t.dogs || 0} Köpek${(t.cats || t.dogs) ? ' · Ücret dahil (%10)' : ' · Yok'}</span></div>
                 <div class="ticket-detail-row"><span>Bagaj Hakkı:</span><span>20 kg + 8 kg Kabin</span></div>
                 <div class="ticket-detail-row"><span>Toplam Tutar:</span><span style="color: var(--brand-red);">${t.total.toLocaleString('tr-TR')} TL</span></div>
             `;
@@ -1132,6 +1386,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 refund.textContent = `İptal edildi. ${Number(t.refundAmount || t.total).toLocaleString('tr-TR')} TL ücret iadeniz 2 iş günü içinde yapılacaktır.`;
                 card.appendChild(refund);
             } else {
+                const changeButton = document.createElement('button');
+                changeButton.type = 'button';
+                changeButton.className = 'ticket-change-btn';
+                changeButton.textContent = 'Tarih / saat / koltuk değiştir';
+                changeButton.addEventListener('click', () => openTicketChange(t));
+                card.appendChild(changeButton);
                 const cancelButton = document.createElement('button');
                 cancelButton.type = 'button';
                 cancelButton.className = 'ticket-cancel-btn';
@@ -1142,6 +1402,236 @@ document.addEventListener('DOMContentLoaded', () => {
             list.appendChild(card);
         });
     };
+
+    const renderMembershipTier = () => {
+        const completedFlights = readStoredArray('ktd_tickets').filter(ticket => ticket.owner === currentUser.username && !ticket.cancelledAt).length;
+        const tier = completedFlights >= 7 ? 'Gold' : completedFlights >= 3 ? 'Silver' : 'Classic';
+        const benefit = tier === 'Gold'
+            ? 'Biletlerde %5 indirim · uçuş başına 250 puan'
+            : tier === 'Silver' ? 'Biletlerde %3 indirim · uçuş başına 200 puan' : 'Uçuş başına 150 KTD Puan';
+        document.getElementById('profileTier').textContent = `${tier.toLocaleUpperCase('tr-TR')} ÜYELİK · ${benefit}`;
+        document.getElementById('profileTier').title = `${completedFlights} aktif uçuş · Gold için 7, Silver için 3 uçuş`;
+    };
+
+    const renderTravelerProfiles = () => {
+        const list = document.getElementById('travelerList');
+        const travelers = readUserRecords('travelers');
+        list.replaceChildren();
+        if (!travelers.length) {
+            list.textContent = 'Henüz yolcu profili eklenmedi.';
+            return;
+        }
+        travelers.forEach(traveler => {
+            const row = document.createElement('div');
+            row.className = 'profile-record';
+            const info = document.createElement('span');
+            info.innerHTML = `<strong>${traveler.name}</strong><small>${traveler.type}</small>`;
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.textContent = 'Sil';
+            remove.addEventListener('click', () => {
+                writeUserRecords('travelers', travelers.filter(item => item.id !== traveler.id));
+                renderTravelerProfiles();
+            });
+            row.append(info, remove);
+            list.appendChild(row);
+        });
+    };
+
+    const renderCouponHistory = () => {
+        const list = document.getElementById('couponHistoryList');
+        const tickets = readStoredArray('ktd_tickets').filter(ticket => ticket.owner === currentUser.username && ticket.couponCode);
+        const coupons = readUserRecords('reward_coupons');
+        const history = [
+            ...coupons.map(coupon => {
+                const ticket = tickets.find(item => item.couponId === coupon.id || item.couponCode === coupon.code);
+                return { code: coupon.code, date: coupon.usedAt || coupon.createdAt, state: ticket?.cancelledAt ? 'İptal edildi · kupon geri yüklendi' : coupon.used ? 'Kullanıldı' : 'Kullanılabilir' };
+            }),
+            ...tickets.filter(ticket => !coupons.some(coupon => coupon.code === ticket.couponCode)).map(ticket => ({
+                code: ticket.couponCode, date: ticket.cancelledAt || ticket.createdAt, state: ticket.cancelledAt ? 'Bilet iptal edildi' : 'Bilette kullanıldı'
+            }))
+        ];
+        list.replaceChildren();
+        if (!history.length) {
+            list.textContent = 'Henüz kupon hareketi yok.';
+            return;
+        }
+        history.slice().reverse().forEach(item => {
+            const row = document.createElement('div');
+            row.className = 'profile-record';
+            row.innerHTML = `<span><strong>${item.code}</strong><small>${item.date ? new Date(item.date).toLocaleDateString('tr-TR') : 'Tarih yok'}</small></span><span>${item.state}</span>`;
+            list.appendChild(row);
+        });
+    };
+
+    const renderRecommendations = () => {
+        const list = document.getElementById('recommendationList');
+        const section = document.getElementById('homeRecommendations');
+        const tickets = currentUser && !currentUser.admin
+            ? readStoredArray('ktd_tickets').filter(ticket => ticket.owner === currentUser.username && !ticket.cancelledAt)
+            : [];
+        if (section) section.classList.toggle('hidden', !currentUser || currentUser.admin || tickets.length === 0);
+        if (!currentUser || currentUser.admin || tickets.length === 0) {
+            list.replaceChildren();
+            return;
+        }
+        const routes = new Map();
+        tickets.forEach(ticket => {
+            const key = `${ticket.from}|${ticket.to}`;
+            routes.set(key, (routes.get(key) || 0) + 1);
+        });
+        const frequent = [...routes.entries()].sort((a, b) => b[1] - a[1])[0];
+        const recent = readStoredArray('ktd_recent_searches')[0];
+        const personalized = frequent
+            ? { from: frequent[0].split('|')[1], to: frequent[0].split('|')[0], note: `Daha önce ${frequent[1]} kez uçtuğunuz rotanın dönüşünü keşfedin.` }
+            : recent
+                ? { from: recent.to, to: recent.from, note: 'Son aramanızın dönüş rotasını keşfedin.' }
+                : { from: 'İstanbul', to: 'Londra', note: 'Popüler uluslararası rota fırsatı.' };
+        const seasonalSuggestion = frequent
+            ? { from: frequent[0].split('|')[1] === 'İstanbul' ? 'Ankara' : 'İstanbul', to: 'İzmir', note: 'Farklı bir kısa rota: KTD kampanyalarına ek indirim fırsatı.' }
+            : { from: 'İstanbul', to: 'Paris', note: 'Hafta sonu için farklı ve popüler bir alternatif.' };
+        const suggestions = [personalized, seasonalSuggestion];
+        list.replaceChildren();
+        suggestions.forEach(item => {
+            const card = document.createElement('article');
+            card.className = 'recommendation-card';
+            const title = document.createElement('strong');
+            title.textContent = `${item.from} → ${item.to}`;
+            const note = document.createElement('p');
+            note.textContent = item.note;
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = 'Uçuşları karşılaştır';
+            button.addEventListener('click', () => {
+                document.getElementById('mainHome').classList.remove('hidden');
+                fromSelect.value = item.from;
+                toSelect.value = item.to;
+                document.getElementById('mainSearchWidget').scrollIntoView({ behavior: 'smooth', block: 'center' });
+                document.getElementById('searchFlightBtn').click();
+            });
+            card.append(title, note, button);
+            list.appendChild(card);
+        });
+    };
+    window.addEventListener('ktd-user-state-change', renderRecommendations);
+    renderRecommendations();
+
+    const renderTransferHistory = () => {
+        const list = document.getElementById('transferHistory');
+        const transfers = readStoredArray('ktd_transfers').filter(transfer => transfer.username === currentUser.username).slice().reverse();
+        list.replaceChildren();
+        if (!transfers.length) {
+            list.textContent = 'Henüz transfer talebiniz yok.';
+            return;
+        }
+        transfers.forEach(transfer => {
+            const item = document.createElement('div');
+            item.className = 'profile-record';
+            item.innerHTML = `<span><strong>${transfer.from} → ${transfer.to}</strong><small>${transfer.kind} · ${transfer.date}</small></span><span>${Number(transfer.price).toLocaleString('tr-TR')} TL · ${transfer.status}</span>`;
+            list.appendChild(item);
+        });
+    };
+
+    document.getElementById('travelerForm').addEventListener('submit', event => {
+        event.preventDefault();
+        if (!currentUser || currentUser.admin) return alert('Yolcu profili eklemek için yolcu hesabıyla giriş yapın.');
+        const name = document.getElementById('travelerName').value.trim();
+        if (!name) return;
+        const travelers = readUserRecords('travelers');
+        travelers.push({ id: `traveler-${Date.now()}`, name, type: document.getElementById('travelerType').value, createdAt: new Date().toISOString() });
+        writeUserRecords('travelers', travelers);
+        event.target.reset();
+        renderTravelerProfiles();
+    });
+
+    document.getElementById('transferForm').addEventListener('submit', event => {
+        event.preventDefault();
+        if (!currentUser || currentUser.admin) return alert('Transfer talebi oluşturmak için yolcu hesabıyla giriş yapın.');
+        const kind = document.getElementById('transferKind').value;
+        const transfers = readStoredArray('ktd_transfers');
+        const transfer = {
+            id: `transfer-${Date.now()}`,
+            username: currentUser.username,
+            ownerName: currentUser.name,
+            from: document.getElementById('transferFrom').value.trim(),
+            to: document.getElementById('transferTo').value.trim(),
+            date: document.getElementById('transferDate').value,
+            kind,
+            price: kind === 'Özel araç' ? 1200 : kind === 'Aile aracı' ? 900 : 450,
+            status: 'Talep alındı',
+            createdAt: new Date().toISOString()
+        };
+        transfers.push(transfer);
+        localStorage.setItem('ktd_transfers', JSON.stringify(transfers));
+        pushNotification('Transfer talebiniz alındı.', 'fa-car');
+        event.target.reset();
+        renderTransferHistory();
+        alert(`Transfer talebiniz kaydedildi. Tahmini tutar: ${transfer.price.toLocaleString('tr-TR')} TL (demo).`);
+    });
+
+    let ticketBeingChanged = null;
+    const openTicketChange = ticket => {
+        ticketBeingChanged = ticket;
+        document.getElementById('changeTicketRoute').textContent = `${ticket.from} → ${ticket.to} · PNR ${ticket.pnr}`;
+        const dateField = document.getElementById('changeTicketDate');
+        const dateValue = ticket.dateValue || (() => {
+            const parsed = new Date(ticket.date);
+            return Number.isNaN(parsed.getTime()) ? '' : parsed.toISOString().slice(0, 10);
+        })();
+        dateField.value = dateValue;
+        dateField.min = new Date().toISOString().slice(0, 10);
+        document.getElementById('changeTicketTime').value = ticket.departTime || '08:00';
+        document.getElementById('changeTicketSeat').value = ticket.seat || '1A';
+        updateChangeFare();
+        document.getElementById('changeTicketModal').classList.add('active');
+    };
+    const updateChangeFare = () => {
+        if (!ticketBeingChanged) return;
+        const seatPrices = { '1A': 300, '6A': 100, '12C': 100, '18D': 0, '24F': 0, '30C': 0 };
+        const oldSeat = (ticketBeingChanged.seat || '').split(',')[0];
+        const oldSeatPrice = seatPrices[oldSeat] ?? 0;
+        const newSeatPrice = seatPrices[document.getElementById('changeTicketSeat').value] ?? 0;
+        const dateValue = document.getElementById('changeTicketDate').value;
+        const selectedDate = dateValue ? new Date(`${dateValue}T12:00:00`) : null;
+        const weekendSurcharge = selectedDate && [0, 6].includes(selectedDate.getDay()) ? 200 : 0;
+        const originalDate = ticketBeingChanged.dateValue ? new Date(`${ticketBeingChanged.dateValue}T12:00:00`) : null;
+        const oldSurcharge = originalDate && [0, 6].includes(originalDate.getDay()) ? 200 : 0;
+        const newTotal = Math.max(0, Number(ticketBeingChanged.total || 0) - oldSeatPrice - oldSurcharge + newSeatPrice + weekendSurcharge);
+        const difference = newTotal - Number(ticketBeingChanged.total || 0);
+        document.getElementById('changeTicketFare').textContent = difference > 0
+            ? `Tahmini fark ücreti: +${difference.toLocaleString('tr-TR')} TL`
+            : difference < 0 ? `Tahmini iade: ${Math.abs(difference).toLocaleString('tr-TR')} TL (2 iş günü)` : 'Fiyat farkı yok.';
+        return { newTotal, difference };
+    };
+    ['changeTicketDate', 'changeTicketSeat'].forEach(id => document.getElementById(id).addEventListener('change', updateChangeFare));
+    document.getElementById('closeChangeTicket').addEventListener('click', () => document.getElementById('changeTicketModal').classList.remove('active'));
+    document.getElementById('changeTicketForm').addEventListener('submit', event => {
+        event.preventDefault();
+        if (!ticketBeingChanged) return;
+        const { newTotal, difference } = updateChangeFare();
+        if (!window.confirm(`Bilet değişikliğini onaylıyor musunuz?${difference > 0 ? `\nFiyat farkı: ${difference.toLocaleString('tr-TR')} TL.` : difference < 0 ? `\n${Math.abs(difference).toLocaleString('tr-TR')} TL iade 2 iş günü içinde yapılacaktır.` : ''}\n(Bu işlem demo kaydıdır.)`)) return;
+        const tickets = readStoredArray('ktd_tickets');
+        const ticket = tickets.find(item => item.pnr === ticketBeingChanged.pnr && item.owner === currentUser.username);
+        if (!ticket || ticket.cancelledAt) return alert('Aktif bilet bulunamadı.');
+        ticket.dateValue = document.getElementById('changeTicketDate').value;
+        ticket.date = new Date(`${ticket.dateValue}T12:00:00`).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' });
+        ticket.departTime = document.getElementById('changeTicketTime').value;
+        ticket.seat = document.getElementById('changeTicketSeat').value;
+        ticket.total = newTotal;
+        ticket.changeHistory = [...(ticket.changeHistory || []), { changedAt: new Date().toISOString(), difference }];
+        if (difference < 0) {
+            ticket.refundAmount = Math.abs(difference);
+            ticket.refundStatus = 'pending';
+        }
+        localStorage.setItem('ktd_tickets', JSON.stringify(tickets));
+        pushNotification(`PNR ${ticket.pnr} biletiniz güncellendi.`, 'fa-plane');
+        document.getElementById('changeTicketModal').classList.remove('active');
+        ticketBeingChanged = null;
+        renderTickets();
+        renderMembershipTier();
+        renderRecommendations();
+        alert('Rezervasyon değişikliği kaydedildi. (Ödeme/iade işlemi demo olarak gösterilir.)');
+    });
 
     if(document.getElementById('saveProfileChangesBtn')) {
         document.getElementById('saveProfileChangesBtn').addEventListener('click', () => {
@@ -1179,19 +1669,120 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    const profilePhotoInput = document.getElementById('profilePhotoInput');
+    profilePhotoInput.addEventListener('change', () => {
+        const file = profilePhotoInput.files?.[0];
+        const message = document.getElementById('profilePhotoMessage');
+        if (!file) return;
+        if (!file.type.startsWith('image/')) {
+            message.textContent = 'Lütfen bir görsel dosyası seçin.';
+            profilePhotoInput.value = '';
+            return;
+        }
+        if (file.size > 1024 * 1024) {
+            message.textContent = 'Fotoğraf en fazla 1 MB olabilir.';
+            profilePhotoInput.value = '';
+            return;
+        }
+        const reader = new FileReader();
+        reader.onerror = () => {
+            message.textContent = 'Fotoğraf okunamadı. Başka bir görsel deneyin.';
+            profilePhotoInput.value = '';
+        };
+        reader.onload = () => {
+            const previousPhoto = currentUser.profilePhoto;
+            currentUser.profilePhoto = String(reader.result);
+            try {
+                persistCurrentUser();
+                message.textContent = 'Profil fotoğrafınız kaydedildi.';
+            } catch (error) {
+                currentUser.profilePhoto = previousPhoto;
+                renderProfileAvatar();
+                console.error('Profil fotoğrafı kaydedilemedi:', error);
+                message.textContent = 'Fotoğraf kaydedilemedi. Tarayıcı depolama alanınızı kontrol edin.';
+            }
+            profilePhotoInput.value = '';
+        };
+        reader.readAsDataURL(file);
+    });
+    document.getElementById('removeProfilePhoto').addEventListener('click', () => {
+        if (!currentUser?.profilePhoto) return;
+        const previousPhoto = currentUser.profilePhoto;
+        delete currentUser.profilePhoto;
+        try {
+            persistCurrentUser();
+            document.getElementById('profilePhotoMessage').textContent = 'Profil fotoğrafı kaldırıldı.';
+        } catch (error) {
+            currentUser.profilePhoto = previousPhoto;
+            renderProfileAvatar();
+            console.error('Profil fotoğrafı kaldırılamadı:', error);
+            document.getElementById('profilePhotoMessage').textContent = 'Fotoğraf kaldırılamadı. Lütfen tekrar deneyin.';
+        }
+    });
+
+    const deleteAccountModal = document.getElementById('deleteAccountModal');
+    document.getElementById('deleteOwnAccountBtn').addEventListener('click', () => {
+        if (!currentUser || currentUser.admin) return;
+        deleteAccountModal.classList.add('active');
+    });
+    document.getElementById('cancelDeleteAccountBtn').addEventListener('click', () => deleteAccountModal.classList.remove('active'));
+    document.getElementById('confirmDeleteAccountBtn').addEventListener('click', () => {
+        if (!currentUser || currentUser.admin) return;
+        const username = currentUser.username;
+        const encodedUsername = encodeURIComponent(username);
+        const users = readStoredArray('ktd_users').filter(user => user.username !== username);
+        localStorage.setItem('ktd_users', JSON.stringify(users));
+        localStorage.setItem('ktd_tickets', JSON.stringify(readStoredArray('ktd_tickets').filter(ticket => ticket.owner !== username)));
+        ['ktd_transfers', 'ktd_price_alerts', 'ktd_support_requests'].forEach(key => {
+            const records = readStoredArray(key).filter(record => record.username !== username && record.owner !== username);
+            localStorage.setItem(key, JSON.stringify(records));
+        });
+        const reviews = readStoredArray('ktd_site_reviews').filter(review => review.username !== username);
+        localStorage.setItem('ktd_site_reviews', JSON.stringify(reviews));
+        const userRecordKeys = ['reward_coupons', 'point_redemptions', 'service_rewards', 'travelers', 'notifications']
+            .map(name => `ktd_${name}_${encodedUsername}`);
+        userRecordKeys.forEach(key => localStorage.removeItem(key));
+        for (let index = localStorage.length - 1; index >= 0; index--) {
+            const key = localStorage.key(index);
+            if (key?.startsWith('ktd_') && key.endsWith(`_${encodedUsername}`)) localStorage.removeItem(key);
+        }
+        localStorage.removeItem('ktd_active_user');
+        currentUser = null;
+        updateUIForUser();
+        deleteAccountModal.classList.remove('active');
+        setPageTheme('');
+        document.getElementById('profileSection').classList.add('hidden');
+        document.getElementById('mainHome').classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showSiteToast('Hesabınız ve bu tarayıcıdaki hesabınıza bağlı kayıtlar silindi.');
+    });
+
     if(document.getElementById('logoutProfileBtn')) {
         document.getElementById('logoutProfileBtn').addEventListener('click', () => {
-            localStorage.removeItem('ktd_active_user');
-            currentUser = null;
-            updateUIForUser();
-            document.getElementById('profileSection').classList.add('hidden');
-            document.getElementById('mainHome').classList.remove('hidden');
-            alert("Çıkış yapıldı.");
+            document.getElementById('logoutConfirmModal').classList.add('active');
         });
     }
+    document.getElementById('logoutCancelBtn').addEventListener('click', () => {
+        document.getElementById('logoutConfirmModal').classList.remove('active');
+    });
+    document.getElementById('logoutConfirmBtn').addEventListener('click', () => {
+        document.getElementById('logoutConfirmModal').classList.remove('active');
+        localStorage.removeItem('ktd_active_user');
+        currentUser = null;
+        updateUIForUser();
+        document.getElementById('profileSection').classList.add('hidden');
+        document.getElementById('mainHome').classList.remove('hidden');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        document.getElementById('logoutSuccessModal').classList.add('active');
+        setTimeout(() => {
+            document.getElementById('logoutSuccessModal').classList.remove('active');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }, 1500);
+    });
 
     // ================== NAVİGASYON ==================
     window.goHome = () => {
+        setPageTheme('');
         document.getElementById('mainHome').classList.remove('hidden');
         document.getElementById('bookingWizard').classList.add('hidden');
         document.getElementById('fleetSection').classList.add('hidden');
@@ -1272,6 +1863,19 @@ document.addEventListener('DOMContentLoaded', () => {
         const subject = document.getElementById('supportSubject').value.trim();
         const topic = document.getElementById('supportTopic').value.trim();
         if (!subject || !topic) return;
+        const requests = readStoredArray('ktd_support_requests');
+        requests.push({
+            id: `support-${Date.now()}`,
+            username: currentUser.username,
+            ownerName: currentUser.name,
+            subject,
+            topic,
+            attachmentName: file?.name || '',
+            status: 'open',
+            createdAt: new Date().toISOString()
+        });
+        localStorage.setItem('ktd_support_requests', JSON.stringify(requests));
+        pushNotification('Canlı destek talebiniz alındı.', 'fa-headset');
 
         const chat = document.getElementById('supportChat');
         chat.replaceChildren();
@@ -1310,6 +1914,56 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     if(document.getElementById('navContact')) document.getElementById('navContact').addEventListener('click', () => document.getElementById('contactModal').classList.add('active'));
+    const ratingModal = document.getElementById('ratingModal');
+    let selectedRating = 0;
+    document.getElementById('openRatingModal').addEventListener('click', () => {
+        if (!currentUser) {
+            document.getElementById('loginModal').classList.add('active');
+            document.getElementById('loginError').textContent = 'Bizi oylamak için giriş yapın veya hesap oluşturun.';
+            return;
+        }
+        ratingModal.classList.add('active');
+    });
+    document.getElementById('closeRatingModal').addEventListener('click', () => ratingModal.classList.remove('active'));
+    document.querySelectorAll('.rating-star').forEach(star => {
+        star.addEventListener('click', () => {
+            selectedRating = Number(star.dataset.rating);
+            document.querySelectorAll('.rating-star').forEach(item => {
+                const active = Number(item.dataset.rating) <= selectedRating;
+                item.classList.toggle('selected', active);
+                item.setAttribute('aria-checked', String(Number(item.dataset.rating) === selectedRating));
+            });
+            document.getElementById('ratingValue').textContent = `${selectedRating} / 5 yıldız`;
+            document.getElementById('ratingFormMessage').textContent = '';
+        });
+    });
+    document.getElementById('ratingForm').addEventListener('submit', event => {
+        event.preventDefault();
+        const message = document.getElementById('ratingFormMessage');
+        if (!selectedRating) {
+            message.textContent = 'Göndermeden önce yıldızlardan birini seçin.';
+            return;
+        }
+        const reviews = readStoredArray('ktd_site_reviews');
+        reviews.push({
+            id: `review-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            username: currentUser?.username || 'guest',
+            displayName: currentUser?.name || 'Misafir',
+            rating: selectedRating,
+            comment: document.getElementById('ratingComment').value.trim(),
+            suggestion: document.getElementById('ratingSuggestion').value.trim(),
+            createdAt: new Date().toISOString()
+        });
+        localStorage.setItem('ktd_site_reviews', JSON.stringify(reviews));
+        event.target.reset();
+        selectedRating = 0;
+        document.querySelectorAll('.rating-star').forEach(item => {
+            item.classList.remove('selected');
+            item.setAttribute('aria-checked', 'false');
+        });
+        document.getElementById('ratingValue').textContent = 'Henüz puan verilmedi';
+        message.textContent = 'Teşekkürler! Geri bildiriminiz kaydedildi.';
+    });
 
     const mobileMenuBtn = document.getElementById('mobileMenuBtn');
     const mainNav = document.getElementById('mainNav');
@@ -1330,10 +1984,10 @@ document.addEventListener('DOMContentLoaded', () => {
     if(document.getElementById('checkinBtn')) {
         document.getElementById('checkinBtn').addEventListener('click', () => {
             const code = document.getElementById('checkinCode').value.trim().toUpperCase();
-            const surname = document.getElementById('checkinSurname').value.trim().toUpperCase();
+            const passengerName = document.getElementById('checkinSurname').value.trim();
             
-            if(!code || !surname) {
-                alert("Lütfen PNR kodu ve soyadınızı girin.");
+            if(!code || !passengerName) {
+                alert("Lütfen PNR kodunu ve biletteki yolcu adını girin.");
                 return;
             }
             
@@ -1348,8 +2002,36 @@ document.addEventListener('DOMContentLoaded', () => {
                 alert("İptal edilmiş bilet için check-in yapılamaz.");
                 return;
             }
+            const normalizeName = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('tr-TR').replace(/\s+/g, ' ').trim();
+            if (normalizeName(passengerName) !== normalizeName(ticket.passengerName || ticket.ownerName)) {
+                alert("Girdiğiniz yolcu adı bu PNR kodundaki biletle eşleşmiyor.");
+                return;
+            }
+            if (ticket.owner !== 'guest' && (!currentUser || currentUser.username !== ticket.owner)) {
+                alert("Bu bilet için check-in yapmak üzere bilet sahibinin hesabıyla giriş yapın.");
+                document.getElementById('openLoginModal').click();
+                return;
+            }
+            if (ticket.dateValue && ticket.departTime) {
+                const departure = new Date(`${ticket.dateValue}T${ticket.departTime}:00`);
+                if (!Number.isNaN(departure.getTime()) && departure.getTime() > Date.now() + 24 * 60 * 60 * 1000) {
+                    alert('Online check-in uçuş saatinizden 24 saat önce açılır. Uygun zamanda tekrar deneyin.');
+                    return;
+                }
+                if (!Number.isNaN(departure.getTime()) && departure.getTime() < Date.now()) {
+                    alert('Uçuş tarihi geçmiş; bu bilet için check-in yapılamaz.');
+                    return;
+                }
+            }
 
-            document.getElementById('bpName').textContent = ticket.owner.toUpperCase() + " " + surname;
+            ticket.checkedInAt = ticket.checkedInAt || new Date().toISOString();
+            if (!ticket.baggageTag) ticket.baggageTag = `BAG-${ticket.pnr}`;
+            ticket.baggageStatus = ticket.baggageStatus === 'Etiket oluşturuldu' ? 'Bagaj kabul edildi' : (ticket.baggageStatus || 'Bagaj kabul edildi');
+            const allTickets = readStoredArray('ktd_tickets');
+            const ticketIndex = allTickets.findIndex(item => item.pnr === ticket.pnr);
+            if (ticketIndex >= 0) allTickets[ticketIndex] = ticket;
+            localStorage.setItem('ktd_tickets', JSON.stringify(allTickets));
+            document.getElementById('bpName').textContent = ticket.passengerName || ticket.ownerName;
             document.getElementById('bpFlight').textContent = ticket.flightCode;
             document.getElementById('bpFrom').textContent = ticket.from;
             document.getElementById('bpTo').textContent = ticket.to;
@@ -1357,10 +2039,44 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('bpTime').textContent = ticket.boardingTime;
             document.getElementById('bpSeat').textContent = ticket.seat;
             document.getElementById('bpGate').textContent = ticket.gate;
+            document.getElementById('bpBaggageStatus').textContent = ticket.baggageStatus;
+            document.getElementById('bpBaggageTag').textContent = ticket.baggageTag;
+            document.getElementById('bpPets').textContent = (ticket.cats || ticket.dogs)
+                ? `${ticket.cats ? `${ticket.cats} kedi` : ''}${ticket.cats && ticket.dogs ? ', ' : ''}${ticket.dogs ? `${ticket.dogs} köpek` : ''}`
+                : 'Yok';
+            document.getElementById('bpPassengerCount').textContent = `${Number(ticket.adults) || 0} yetişkin${Number(ticket.children) ? `, ${ticket.children} çocuk` : ''}`;
+            if (ticket.owner !== 'guest') pushNotification(`Check-in tamamlandı. Biniş kartınız hazır (${ticket.pnr}).`, 'fa-ticket', ticket.owner);
             
             document.getElementById('checkinResultModal').classList.add('active');
         });
     }
+
+    document.getElementById('downloadBoardingPass').addEventListener('click', () => {
+        const content = document.querySelector('#checkinResultModal .boarding-pass').cloneNode(true);
+        content.querySelector('.modal-close')?.remove();
+        content.querySelector('#downloadBoardingPass')?.remove();
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) {
+            alert('Biniş kartını yazdırmak için açılır pencereye izin verin.');
+            return;
+        }
+        printWindow.document.write(`<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>KTD Biniş Kartı</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#1c2330}.boarding-pass{max-width:390px;margin:0 auto;border:1px solid #d5d9df;border-top:6px solid #d90429;border-radius:14px;overflow:hidden}.bp-header{display:flex;justify-content:space-between;padding:15px 20px;background:#d90429;color:#fff}.bp-body{padding:18px}.bp-row{display:flex;justify-content:space-between;gap:14px;margin:14px 0}.bp-item{flex:1}.bp-item label{display:block;color:#697386;font-size:10px;text-transform:uppercase}.bp-item strong{display:block;margin-top:3px;font-size:14px}.bp-barcode{padding-top:14px;border-top:1px dashed #bbb;text-align:center;color:#444}@media print{body{padding:0}}</style></head><body>${content.outerHTML}<script>window.onload=()=>window.print();<\\/script></body></html>`);
+        printWindow.document.close();
+    });
+
+    document.getElementById('trackBaggageBtn').addEventListener('click', () => {
+        const tag = document.getElementById('baggageTagInput').value.trim().toUpperCase();
+        const result = document.getElementById('baggageTrackResult');
+        if (!tag) return alert('Lütfen bagaj etiket numarası girin.');
+        const ticket = readStoredArray('ktd_tickets').find(item => (item.baggageTag || '').toUpperCase() === tag);
+        result.classList.remove('hidden');
+        if (!ticket) {
+            result.textContent = 'Bu etiketle eşleşen bagaj bulunamadı. Etiket BAG-PNR biçimindedir.';
+            return;
+        }
+        const status = ticket.cancelledAt ? 'Rezervasyon iptal edildi' : ticket.baggageStatus || 'Etiket oluşturuldu';
+        result.innerHTML = `<strong>${ticket.baggageTag}</strong><br>${ticket.from} → ${ticket.to} · ${ticket.date}<br>Durum: ${status}`;
+    });
 
     // UÇUŞ YÖNETİMİ İŞLEMİ
     let ticketToCancel = null;
@@ -1562,9 +2278,9 @@ document.addEventListener('DOMContentLoaded', () => {
         localStorage.setItem('ktd_active_user', JSON.stringify(newUser));
         currentUser = newUser;
         
-        alert("Kayıt Başarılı! Hesabınıza 500 KTD Puan yüklendi. Otomatik giriş yapıldı.");
         updateUIForUser();
         loginModal.classList.remove('active');
+        showSiteToast('Hesabınız hazır! Yeni rotaları keşfedip seyahat planınızı oluşturmaya başlayabilirsiniz. İlk uçuşunuzda 500 KTD Puan sizi bekliyor.');
     });
 
     document.getElementById('demoUserLoginBtn').addEventListener('click', () => {
@@ -1573,34 +2289,35 @@ document.addEventListener('DOMContentLoaded', () => {
         const err = document.getElementById('loginError');
         if (!user || !pass) { err.textContent = "Lütfen bilgileri girin."; return; }
         let users = readStoredArray('ktd_users');
-        const foundUser = users.find(u => u.username === user && u.password === pass);
+        const foundUser = users.find(u => u.username === user && u.password === pass && u.status !== 'suspended');
         
         if (foundUser) {
             currentUser = foundUser;
             localStorage.setItem('ktd_active_user', JSON.stringify(currentUser));
             updateUIForUser();
-            alert(`Hoş geldiniz, ${foundUser.name}!`);
             loginModal.classList.remove('active');
+            showSiteToast('Yeniden hoş geldiniz! Size özel uçuş fırsatlarına göz atabilir ve seyahat planınızı yapabilirsiniz.');
         } else { err.textContent = "Hatalı kullanıcı adı veya şifre!"; }
     });
 
     document.getElementById('doAdminLoginBtn').addEventListener('click', () => {
-        const user = document.getElementById('adminUser').value.toUpperCase().trim();
-        const pass = document.getElementById('adminPass').value.toUpperCase().trim();
+        const user = document.getElementById('adminUser').value.toLocaleUpperCase('tr-TR').trim();
+        const pass = document.getElementById('adminPass').value.toLocaleUpperCase('tr-TR').trim();
         const errorDiv = document.getElementById('adminError');
         if (user === 'ADMİN') {
-            const adminNames = {
-                KARACA: 'MAHMUT KARACA',
-                'TANRIVERDİ': 'ARİF TANRIVERDİ',
-                DEMİR: 'MEHMET DEMİR'
+            const adminAccounts = {
+                KARACA: { name: 'MAHMUT KARACA', username: 'admin-karaca', role: 'content' },
+                'TANRIVERDİ': { name: 'ARİF TANRIVERDİ', username: 'admin-tanriverdi', role: 'operations' },
+                DEMİR: { name: 'MEHMET DEMİR', username: 'admin-demir', role: 'appearance' }
             };
-            if (adminNames[pass]) {
-                currentUser = { name: adminNames[pass], username: `admin-${pass.toLowerCase()}`, points: 9999, admin: true };
+            if (adminAccounts[pass]) {
+                const account = adminAccounts[pass];
+                currentUser = { name: account.name, username: account.username, points: 9999, admin: true, adminRole: account.role };
                 localStorage.setItem('ktd_active_user', JSON.stringify(currentUser));
                 isUserLoggedIn = true;
                 
                 updateUIForUser();
-                alert(`Merhaba Patron ${adminNames[pass]}! 👑✨`);
+                alert(`Merhaba Patron ${account.name}! 👑✨`);
                 loginModal.classList.remove('active');
             } else { errorDiv.textContent = "Hatalı şifre!"; }
         } else { errorDiv.textContent = "Hatalı kullanıcı adı!"; }
@@ -1633,7 +2350,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const totalServices = Math.max(0, serviceTotal - (baggageFree && bagService?.checked ? Number(bagService.value) : 0)
             - (mealFree && mealService?.checked ? Number(mealService.value) : 0));
         const seatTotal = selectedSeats.reduce((sum, seat) => sum + seat.extraPrice, 0);
-        const subtotal = fullFare + seatTotal + totalServices;
+        const petFee = cats + dogs > 0 ? fullFare * 0.10 : 0;
+        const subtotal = fullFare + petFee + seatTotal + totalServices;
         const proposedDiscounts = [];
         if (childDiscount > 0) proposedDiscounts.push(['Çocuk indirimi', childDiscount]);
         if (appliedCoupon?.category === 'baggage') {
@@ -1648,6 +2366,11 @@ document.addEventListener('DOMContentLoaded', () => {
                 : appliedCoupon.discount;
             proposedDiscounts.push(['Kupon indirimi', amount]);
         }
+        if (currentUser && !currentUser.admin) {
+            const completedFlights = readStoredArray('ktd_tickets').filter(ticket => ticket.owner === currentUser.username && !ticket.cancelledAt).length;
+            const loyaltyRate = completedFlights >= 7 ? 0.05 : completedFlights >= 3 ? 0.03 : 0;
+            if (loyaltyRate > 0) proposedDiscounts.push([completedFlights >= 7 ? 'Gold üye indirimi (%5)' : 'Silver üye indirimi (%3)', fullFare * loyaltyRate]);
+        }
         if (pointsUsed) proposedDiscounts.push(['KTD puan indirimi', 100]);
         let remaining = subtotal;
         const discounts = proposedDiscounts.map(([label, amount]) => {
@@ -1657,7 +2380,7 @@ document.addEventListener('DOMContentLoaded', () => {
         }).filter(([, amount]) => amount > 0);
         currentTotal = Math.max(0, remaining);
         document.getElementById('totalPriceText').textContent = `${currentTotal.toLocaleString('tr-TR')} TL`;
-        document.getElementById('paymentBaseAmount').textContent = `${(fullFare + seatTotal + serviceTotal).toLocaleString('tr-TR')} TL`;
+        document.getElementById('paymentBaseAmount').textContent = `${(fullFare + petFee + seatTotal + serviceTotal).toLocaleString('tr-TR')} TL`;
         const rows = document.getElementById('paymentDiscountRows');
         rows.replaceChildren();
         discounts.forEach(([label, amount]) => {
@@ -1722,7 +2445,10 @@ document.addEventListener('DOMContentLoaded', () => {
         selectedSeats = [];
         selectedSeat = null;
         document.getElementById('selectedSeatText').textContent = `0 / ${passengerCount()}`;
-        for (let i = 1; i <= 30; i++) {
+        const seatRows = Math.min(60, Math.max(5, Number(operationConfig.seatRows) || 30));
+        const frontPrice = Math.max(0, Number(operationConfig.frontPrice ?? 300));
+        const middlePrice = Math.max(0, Number(operationConfig.middlePrice ?? 100));
+        for (let i = 1; i <= seatRows; i++) {
             const cols = ['A', 'B', 'C', 'D', 'E', 'F'];
             cols.forEach((col, index) => {
                 const seatCode = i + col;
@@ -1730,8 +2456,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 seatDiv.className = 'seat';
                 seatDiv.textContent = seatCode;
                 let zoneClass = '', extraPrice = 0, zoneName = '';
-                if (i >= 1 && i <= 5) { zoneClass = 'front'; extraPrice = 300; zoneName = 'Ön Bölge'; }
-                else if (i >= 6 && i <= 20) { zoneClass = 'middle'; extraPrice = 100; zoneName = 'Orta Bölge'; }
+                if (i >= 1 && i <= 5) { zoneClass = 'front'; extraPrice = frontPrice; zoneName = 'Ön Bölge'; }
+                else if (i >= 6 && i <= Math.max(20, Math.ceil(seatRows * 0.65))) { zoneClass = 'middle'; extraPrice = middlePrice; zoneName = 'Orta Bölge'; }
                 else { zoneClass = 'rear'; extraPrice = 0; zoneName = 'Arka Bölge'; }
                 seatDiv.classList.add(zoneClass);
                 seatDiv.dataset.extraPrice = extraPrice;
@@ -1785,13 +2511,15 @@ document.addEventListener('DOMContentLoaded', () => {
         step1.classList.remove('hidden');
         step2.classList.add('hidden');
         
-        document.getElementById('modalUserPoints').textContent = currentUser ? (currentUser.points || 0) : 0;
+        document.getElementById('modalUserPoints').textContent = currentUser?.admin ? '∞' : currentUser ? (currentUser.points || 0) : 0;
         document.getElementById('redeemPointsBtn').disabled = false;
         document.getElementById('pointsUsedMsg').style.display = 'none';
+        document.getElementById('passengerFullName').value = currentUser && !currentUser.admin ? currentUser.name : '';
         renderPriceBreakdown();
     };
 
-    window.startBooking = (customFrom, customTo, customDate, aircraftModel) => {
+    window.startBooking = (customFrom, customTo, customDate, aircraftModel, fareOverride) => {
+        setPageTheme('booking');
         mainHome.classList.add('hidden');
         document.getElementById('fleetSection').classList.add('hidden');
         document.getElementById('profileSection').classList.add('hidden');
@@ -1822,8 +2550,15 @@ document.addEventListener('DOMContentLoaded', () => {
         } else {
             selectedAircraft = "Boeing 787-9 Dreamliner (KTD-001)";
         }
+        if (Number.isFinite(Number(fareOverride)) && Number(fareOverride) > 0) {
+            basePrice = Number(fareOverride);
+            renderPriceBreakdown();
+        }
         
-        const passengerText = `${adults} Yetişkin${children > 0 ? ', ' + children + ' Çocuk' : ''}`;
+        const petText = cats + dogs > 0
+            ? ` · ${cats ? `${cats} Kedi` : ''}${cats && dogs ? ', ' : ''}${dogs ? `${dogs} Köpek` : ''} (yolcu ücretinde %10 ek)`
+            : '';
+        const passengerText = `${adults} Yetişkin${children > 0 ? ', ' + children + ' Çocuk' : ''}${petText}`;
         document.getElementById('bookingRouteText').textContent = `${currentBookingFrom} ➔ ${currentBookingTo} | ${currentBookingDate} | ${selectedAircraft} | ${passengerText}`;
     };
 
@@ -1849,7 +2584,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     if(document.getElementById('toPaymentBtn')) document.getElementById('toPaymentBtn').addEventListener('click', () => {
-        document.getElementById('modalUserPoints').textContent = currentUser ? (currentUser.points || 0) : 0;
+        document.getElementById('modalUserPoints').textContent = currentUser?.admin ? '∞' : currentUser ? (currentUser.points || 0) : 0;
         document.getElementById('paySeat').textContent = selectedSeats.map(seat => seat.code).join(', ');
         renderOwnedCouponOptions();
         renderPriceBreakdown();
@@ -1883,7 +2618,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         const pointsNeeded = 500;
-        if ((Number(currentUser.points) || 0) < pointsNeeded) return alert(`Yetersiz puan. ${pointsNeeded} puana ihtiyacınız var.`);
+        if (!currentUser.admin && (Number(currentUser.points) || 0) < pointsNeeded) return alert(`Yetersiz puan. ${pointsNeeded} puana ihtiyacınız var.`);
         if (!window.confirm('500 KTD puan harcayıp biletinizde 100 TL indirim uygulamak istediğinizden emin misiniz?')) return;
         pointsUsed = true;
         document.getElementById('redeemPointsBtn').disabled = true;
@@ -1957,7 +2692,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 || !document.getElementById('cardExpiry').value.trim() || !document.getElementById('cardCvv').value.trim()) {
                 alert("Lütfen kart bilgilerini doldurun."); return;
             }
-            if (pointsUsed && (!currentUser || (Number(currentUser.points) || 0) < 500)) {
+            if (pointsUsed && (!currentUser || (!currentUser.admin && (Number(currentUser.points) || 0) < 500))) {
                 alert('KTD puan bakiyeniz değişti. Puan indirimini kaldırıp tekrar deneyin.');
                 return;
             }
@@ -1982,25 +2717,37 @@ document.addEventListener('DOMContentLoaded', () => {
             const gate = 'Kapı ' + Math.floor(1 + Math.random() * 20);
             const aircraft = selectedAircraft;
             const seat = selectedSeats.map(item => item.code).join(', ') || 'Atanmadı';
+            const activeFlightCount = currentUser
+                ? readStoredArray('ktd_tickets').filter(item => item.owner === currentUser.username && !item.cancelledAt).length
+                : 0;
+            const pointsEarned = activeFlightCount >= 6 ? 250 : activeFlightCount >= 2 ? 200 : 150;
             
             const ticket = { 
                 flightCode, pnr, from, to, date, 
+                dateValue: document.getElementById('departDate').value || '',
                 departTime, arriveTime, boardingTime, 
                 terminal, gate, aircraft, seat, 
                 total: currentTotal, 
                 owner: currentUser ? currentUser.username : 'guest',
                 ownerName: currentUser ? currentUser.name : 'Misafir',
+                passengerName: document.getElementById('passengerFullName').value.trim(),
                 adults, children,
+                cats,
+                dogs,
+                petFee: cats + dogs > 0 ? Math.round(basePrice * (adults + children) * 0.10) : 0,
                 couponCode: appliedCoupon?.code || '',
                 couponId: appliedCoupon?.id || '',
                 pointsRedeemed: pointsUsed ? 500 : 0,
+                pointsEarned: currentUser ? pointsEarned : 0,
                 serviceRewardIds: [selectedBaggageRewardId, selectedMealRewardId].filter(Boolean),
                 seats: selectedSeats.map(item => item.code),
                 services: [...document.querySelectorAll('.extra-service-checkbox:checked')].map(input => input.dataset.service),
                 createdAt: new Date().toISOString()
             };
+            ticket.baggageTag = `BAG-${pnr}`;
+            ticket.baggageStatus = 'Etiket oluşturuldu';
 
-            if (currentUser && pointsUsed) {
+            if (currentUser && pointsUsed && !currentUser.admin) {
                 currentUser.points = (Number(currentUser.points) || 0) - 500;
                 const redemptions = readUserRecords('point_redemptions');
                 redemptions.push({ reward: 'Uçuşta KTD puan indirimi', points: 500, code: '', createdAt: new Date().toISOString() });
@@ -2012,6 +2759,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (!coupon || coupon.used) return alert('Bu kupon artık kullanılamıyor. Lütfen başka bir kupon seçin.');
                 coupon.used = true;
                 coupon.usedAt = new Date().toISOString();
+                coupon.ticketPnr = pnr;
                 writeUserRecords('reward_coupons', ownedCoupons);
             }
             if (currentUser && (selectedBaggageRewardId || selectedMealRewardId)) {
@@ -2031,8 +2779,9 @@ document.addEventListener('DOMContentLoaded', () => {
             localStorage.setItem('ktd_tickets', JSON.stringify(tickets));
 
             if (currentUser) {
-                currentUser.points = (Number(currentUser.points) || 0) + 150;
+                currentUser.points = (Number(currentUser.points) || 0) + pointsEarned;
                 persistCurrentUser();
+                pushNotification(`Biletiniz hazır: ${from} → ${to} (${pnr}). ${pointsEarned} KTD Puan kazandınız.`, 'fa-plane');
             }
 
             document.getElementById('ticketPnr').textContent = ticket.pnr;
@@ -2045,6 +2794,11 @@ document.addEventListener('DOMContentLoaded', () => {
             document.getElementById('ticketSeat').textContent = ticket.seat;
             document.getElementById('ticketTotal').textContent = ticket.total.toLocaleString('tr-TR') + ' TL';
             document.getElementById('ticketPassengers').textContent = `${adults} yetişkin${children ? `, ${children} çocuk` : ''}`;
+            document.getElementById('ticketPets').textContent = cats + dogs > 0
+                ? `${cats ? `${cats} kedi` : ''}${cats && dogs ? ', ' : ''}${dogs ? `${dogs} köpek` : ''} · %10 ek ücret`
+                : 'Yok';
+            document.querySelector('#ticketModal .ticket-row:last-child strong').textContent = `+${ticket.pointsEarned || 0} KTD Puan`;
+            renderRecommendations();
 
             paymentModal.classList.remove('active');
             ticketModal.classList.add('active');
@@ -2058,6 +2812,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const sendChatBtn = document.getElementById('sendChatBtn');
     const chatInput = document.getElementById('chatInput');
     const chatBody = document.getElementById('chatBody');
+    if (operationConfig.assistantMode === 'disabled') {
+        chatbotToggle?.classList.add('hidden');
+        chatWindow?.classList.remove('open');
+    }
 
     if(chatbotToggle) {
         chatbotToggle.addEventListener('click', () => {
@@ -2110,13 +2868,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 response = "Bilet almak için ana sayfadaki arama motorunu kullanabilirsiniz. 'Nereden', 'Nereye' ve 'Tarih' bilgilerini doldurup 'Ucuz Uçuş Ara' butonuna tıklayın. Açılan koltuk haritasından dilediğiniz yeri seçtikten sonra ödeme adımına geçebilirsiniz.";
             }
             else if (text.includes('koltuk') || text.includes('koltuk secimi') || text.includes('nerede oturacagim') || text.includes('koltuk ucreti') || text.includes('cam kenari') || text.includes('koridor')) {
-                response = "Koltuk seçimi uçuş aramasından sonra açılan 30 sıralı uçak haritasında yapılır. Ön bölge (1-5. sıralar) +300 TL, orta bölge (6-20. sıralar) +100 TL ek ücretlidir. Arka bölge ise ücretsizdir. İsterseniz koltuk seçmeden de devam edebilirsiniz, sistem size rastgele bir koltuk atar.";
+                response = `Koltuk seçimi uçuş aramasından sonra açılan ${Math.min(60, Math.max(5, Number(operationConfig.seatRows) || 30))} sıralı uçak haritasında yapılır. Ön bölge ek ücreti ${Number(operationConfig.frontPrice ?? 300)} TL, orta bölge ek ücreti ${Number(operationConfig.middlePrice ?? 100)} TL’dir. Arka bölge ücretsizdir.`;
             }
             else if (text.includes('puan') || text.includes('ktd puan') || text.includes('mil') || text.includes('indirim kazan') || text.includes('puan kullan')) {
-                response = "KTD Puan, her uçuşunuzda kazandığınız sadakat puanıdır. İlk üye olduğunuzda 500 puan hediye edilir. Ödeme adımında 500 puanınızı kullanarak 100 TL indirim kazanabilirsiniz. Ayrıca her bilet alımında 150 puan daha kazanırsınız.";
+                response = "KTD Puan, her uçuşunuzda kazandığınız sadakat puanıdır. İlk üye olduğunuzda 500 puan hediye edilir. Ödeme adımında 500 puanınızı kullanarak 100 TL indirim kazanabilirsiniz. Classic uçuşlarda 150, Silver seviyede 200, Gold seviyede 250 puan kazanırsınız.";
             }
             else if (text.includes('checkin') || text.includes('check in') || text.includes('binis karti') || text.includes('boarding pass') || text.includes('pnr') || text.includes('ucaga nasil binerim')) {
-                response = "Online check-in işlemleriniz için üst menüdeki 'Online Check-in' sekmesine tıklayın. PNR kodunuzu ve soyadınızı girerek uçağa biniş kartınızı (Boarding Pass) görüntüleyebilirsiniz. Check-in işlemleri uçuşunuzdan 24 saat önce açılır.";
+                response = "Online check-in için Check-in sekmesine PNR kodunuzu ve biletteki tam yolcu adını girin. Uçuş sahibi hesabıyla doğrulama sonrası biniş kartını görüntüleyip yazdırabilir veya PDF olarak kaydedebilirsiniz.";
             }
             else if (text.includes('ucus durumu') || text.includes('rotar') || text.includes('gecikme') || text.includes('iptal mi') || text.includes('ucus kodu') || text.includes('nerede ucak')) {
                 response = "Uçuş durumunuzu öğrenmek için üst menüdeki 'Uçuş Durumu' sekmesini kullanabilirsiniz. Uçuş kodunuzu girdiğinizde size rötar, kapı değişikliği veya zamanında kalkış bilgilerini anında gösterecektir.";

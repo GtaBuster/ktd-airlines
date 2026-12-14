@@ -2886,7 +2886,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 response = "Sisteme kayıt olmak için sağ üstteki 'Giriş Yap / Üye Ol' butonuna tıklayabilirsiniz. Üye olduğunuzda 500 KTD Puan hediye edilir. Admin girişi için aynı ekrandan 'Yönetici Girişi' sekmesine geçebilirsiniz.";
             }
             else if (text.includes('iletisim') || text.includes('destek') || text.includes('yardim') || text.includes('telefon') || text.includes('mail') || text.includes('musteri hizmetleri')) {
-                response = "Bize 444 0 849 numaralı çağrı merkezimizden veya destek@ktdairlines.com e-posta adresimizden ulaşabilirsiniz. Ayrıca ana sayfadaki 'Destek & İletişim' bölümünden de bize yazabilirsiniz.";
+                response = "Bize 0850 000 00 00 numaralı çağrı merkezimizden veya destek@ktdairlines.com e-posta adresimizden ulaşabilirsiniz. Ayrıca ana sayfadaki 'Destek & İletişim' bölümünden de bize yazabilirsiniz.";
             }
             else if (text.includes('iptal') || text.includes('iade') || text.includes('degisiklik') || text.includes('bileti iptal')) {
                 response = "Giriş yaptıktan sonra profilinizdeki biletler bölümünden veya 'Uçuşunu Yönet' sekmesinden size ait biletleri iptal edebilirsiniz. İptal onayından sonra ücret iadeniz 2 iş günü içinde yapılır.";

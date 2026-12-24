@@ -1,0 +1,150 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated passenger account profile and loyalty points balance.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "points": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "email", "points", "status", "createdAt", "updatedAt"]
+    },
+    "TicketDocument": {
+      "title": "TicketDocument",
+      "description": "Confirmed or cancelled flight ticket reservation owned by a user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pnr": { "type": "string", "minLength": 4, "maxLength": 24, "pattern": "^[A-Z0-9\\-]+$" },
+        "flightCode": { "type": "string", "minLength": 3, "maxLength": 16 },
+        "from": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "to": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "date": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "departTime": { "type": "string", "minLength": 3, "maxLength": 16 },
+        "arriveTime": { "type": "string", "minLength": 3, "maxLength": 16 },
+        "cabinClass": { "type": "string", "enum": ["ECO", "BUSINESS"] },
+        "farePackage": { "type": "string", "enum": ["EcoJet", "Flex", "Business"] },
+        "seat": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "total": { "type": "number" },
+        "passengerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "status": { "type": "string", "enum": ["active", "cancelled"] },
+        "checkedInAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "pnr", "flightCode", "from", "to", "date", "departTime", "arriveTime", "cabinClass", "farePackage", "seat", "total", "passengerName", "status", "createdAt", "updatedAt"]
+    },
+    "HotelReservationDocument": {
+      "title": "HotelReservationDocument",
+      "description": "Hotel reservation linked to a user account.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 4, "maxLength": 32, "pattern": "^[A-Z0-9\\-]+$" },
+        "hotelName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "checkIn": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "checkOut": { "type": "string", "minLength": 4, "maxLength": 32 },
+        "nights": { "type": "number" },
+        "rooms": { "type": "number" },
+        "guests": { "type": "number" },
+        "board": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "cancelled"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "hotelName", "city", "country", "checkIn", "checkOut", "nights", "rooms", "guests", "board", "total", "status", "createdAt", "updatedAt"]
+    },
+    "CouponDocument": {
+      "title": "CouponDocument",
+      "description": "User-owned discount coupon earned from prize wheel or points store.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 3, "maxLength": 40, "pattern": "^[A-Z0-9\\-]+$" },
+        "category": { "type": "string", "enum": ["flight", "flight-percent", "baggage", "baggage-fixed", "hotel"] },
+        "discount": { "type": "number" },
+        "used": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "code", "category", "discount", "used", "createdAt", "updatedAt"]
+    },
+    "SupportRequestDocument": {
+      "title": "SupportRequestDocument",
+      "description": "Customer support inquiry submitted by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "topic": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "status": { "type": "string", "enum": ["open", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "ownerName", "topic", "subject", "status", "createdAt", "updatedAt"]
+    },
+    "SiteReviewDocument": {
+      "title": "SiteReviewDocument",
+      "description": "Public passenger rating and feedback review.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "rating": { "type": "number" },
+        "comment": { "type": "string", "maxLength": 500 },
+        "suggestion": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "rating", "comment", "suggestion", "createdAt"]
+    },
+    "AdminRoleDocument": {
+      "title": "AdminRoleDocument",
+      "description": "Trusted administrator marker document (managed out-of-band).",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["content", "operations", "appearance", "super"] }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profile containing email and KTD Points balance."
+    },
+    "/users/{userId}/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/TicketDocument" },
+      "description": "Subcollection of flight ticket reservations owned by userId."
+    },
+    "/users/{userId}/hotelReservations/{reservationId}": {
+      "schema": { "$ref": "#/entities/HotelReservationDocument" },
+      "description": "Subcollection of hotel reservations owned by userId."
+    },
+    "/users/{userId}/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/CouponDocument" },
+      "description": "Subcollection of reward coupons owned by userId."
+    },
+    "/supportRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/SupportRequestDocument" },
+      "description": "Customer support requests submitted by users and triaged by admins."
+    },
+    "/siteReviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/SiteReviewDocument" },
+      "description": "Publicly readable passenger ratings and reviews."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRoleDocument" },
+      "description": "Trusted admin role documents; read-only to clients."
+    }
+  }
+}

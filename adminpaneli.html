@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>KTD AIRLINES | Yönetim Merkezi</title>
+    <link rel="icon" href="KTD.png" type="image/png">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin-page" data-theme="light">
+    <div class="admin-shell">
+        <aside class="admin-sidebar">
+            <a class="admin-brand" href="index.html"><img src="KTD.png" alt="">KTD <span>CONTROL</span></a>
+            <div class="admin-identity">
+                <span class="admin-avatar">✦</span>
+                <div><strong id="adminName">Yönetici</strong><small id="adminRole">Yönetim</small></div>
+            </div>
+            <nav class="admin-nav" aria-label="Yönetim bölümleri">
+                <button class="active" data-panel="overview"><span>◈</span> Genel Bakış</button>
+                <button data-panel="users"><span>♙</span> Yolcular</button>
+                <button data-panel="tickets"><span>✈</span> Rezervasyonlar</button>
+                <button data-panel="operations"><span>▤</span> Uçuş & Hizmetler</button>
+                <button data-panel="campaigns"><span>◇</span> Kampanya & Kupon</button>
+                <button data-panel="support"><span>☏</span> Destek Talepleri</button>
+                <button data-panel="content"><span>▧</span> Sayfa İçeriği</button>
+                <button data-panel="appearance"><span>◐</span> Görünüm</button>
+            </nav>
+            <div class="admin-sidebar-footer">
+                <a href="index.html">← Siteye dön</a>
+                <button id="adminLogout">Güvenli çıkış</button>
+                <small>Demo yönetim konsolu · v1.0</small>
+            </div>
+        </aside>
+
+        <main class="admin-main">
+            <header class="admin-topbar">
+                <div><small>KTD AIRLINES / CONTROL ROOM</small><h1 id="pageTitle">Genel Bakış</h1></div>
+                <div class="admin-top-actions"><span class="admin-live"><i></i> Sistem hazır</span><button id="adminRefresh" aria-label="Yenile">↻</button></div>
+            </header>
+            <div id="permissionNotice" class="admin-notice hidden"></div>
+            <section id="panel-overview" class="admin-panel active">
+                <div class="admin-welcome"><div><span class="admin-eyebrow">YÖNETİM MERKEZİ</span><h2>Merhaba, <span id="welcomeName">Yönetici</span></h2><p>Operasyonlarınızı ve yolcu deneyimini tek yerden yönetin.</p></div><div class="welcome-mark">KTD<span>✦</span></div></div>
+                <div class="admin-stat-grid">
+                    <article><span>TOPLAM YOLCU</span><strong id="statUsers">0</strong><small>kayıtlı hesap</small></article>
+                    <article><span>AKTİF BİLETLER</span><strong id="statTickets">0</strong><small>iptal edilmemiş</small></article>
+                    <article><span>KTD PUAN BAKİYESİ</span><strong id="statPoints">0</strong><small>tüm yolcularda</small></article>
+                    <article><span>DESTEK TALEPLERİ</span><strong id="statSupport">0</strong><small>yanıt bekleyen</small></article>
+                </div>
+                <div class="admin-columns">
+                    <article class="admin-surface"><div class="admin-section-heading"><div><span class="admin-eyebrow">SON İŞLEMLER</span><h3>Rezervasyon akışı</h3></div><button class="admin-text-btn" data-open-panel="tickets">Tümünü gör →</button></div><div id="recentTickets" class="admin-activity-list"></div></article>
+                    <article class="admin-surface"><div class="admin-section-heading"><div><span class="admin-eyebrow">YETKİ PROFİLİ</span><h3>Çalışma alanınız</h3></div></div><div id="roleSummary" class="role-summary"></div></article>
+                </div>
+            </section>
+
+            <section id="panel-users" class="admin-panel">
+                <div class="admin-section-heading"><div><span class="admin-eyebrow">HESAP YÖNETİMİ</span><h2>Yolcular</h2><p>Kullanıcı profilleri, puan bakiyeleri ve hesap durumları.</p></div><input id="userSearch" class="admin-search" type="search" placeholder="İsim veya kullanıcı adı ara"></div>
+                <div class="admin-surface admin-table-wrap"><table><thead><tr><th>YOLCU</th><th>KULLANICI ADI</th><th>E-POSTA</th><th>KTD PUAN</th><th>SEVİYE</th><th>İŞLEM</th></tr></thead><tbody id="usersTable"></tbody></table><div id="usersEmpty" class="admin-empty hidden">Henüz yolcu hesabı yok.</div></div>
+            </section>
+
+            <section id="panel-tickets" class="admin-panel">
+                <div class="admin-section-heading"><div><span class="admin-eyebrow">UÇUŞ KAYITLARI</span><h2>Rezervasyonlar</h2><p>Bilet, yolcu, tutar ve iade durumları.</p></div><input id="ticketSearch" class="admin-search" type="search" placeholder="PNR, yolcu veya rota ara"></div>
+                <div class="admin-surface admin-table-wrap"><table><thead><tr><th>PNR / UÇUŞ</th><th>YOLCU</th><th>ROTA</th><th>TARİH</th><th>TUTAR</th><th>DURUM</th></tr></thead><tbody id="ticketsTable"></tbody></table><div id="ticketsEmpty" class="admin-empty hidden">Henüz rezervasyon yok.</div></div>
+            </section>
+
+            <section id="panel-operations" class="admin-panel">
+                <div class="admin-section-heading"><div><span class="admin-eyebrow">OPERASYON KONTROLÜ</span><h2>Uçuş & Hizmetler</h2><p>Filo, koltuk kapasitesi, transferler ve fiyat uyarıları.</p></div></div>
+                <div class="admin-columns">
+                    <article class="admin-surface"><div class="admin-section-heading"><h3>Filo / koltuk kapasitesi</h3><span class="admin-tag">ARİF TANRIVERDİ</span></div><div id="fleetAdminList"></div></article>
+                    <article class="admin-surface"><div class="admin-section-heading"><h3>Transfer talepleri</h3></div><div id="transfersAdminList" class="admin-activity-list"></div><div class="admin-section-heading"><h3>Fiyat uyarıları</h3></div><div id="alertsAdminList" class="admin-activity-list"></div></article>
+                </div>
+                <form id="operationConfigForm" class="admin-surface admin-form admin-operation-form">
+                    <div class="admin-section-heading"><div><h3>Koltuk ve asistan kontrolü</h3><p>Yeni koltuk sırası ekleme, ücret ve yerel asistan ayarları.</p></div><span class="admin-tag">ARİF TANRIVERDİ</span></div>
+                    <label>Koltuk sırası sayısı<input id="operationSeatRows" type="number" min="5" max="60" required></label>
+                    <label>Ön bölge ek ücreti<input id="operationFrontPrice" type="number" min="0" required></label>
+                    <label>Orta bölge ek ücreti<input id="operationMiddlePrice" type="number" min="0" required></label>
+                    <label>Asistan yanıt modu<select id="operationAssistantMode"><option value="local">KTD bilgi tabanı (çevrimdışı demo)</option><option value="disabled">Asistanı kapat</option></select></label>
+                    <button class="admin-primary" type="submit">Operasyon ayarlarını kaydet</button>
+                </form>
+            </section>
+
+            <section id="panel-campaigns" class="admin-panel">
+                <div class="admin-section-heading"><div><span class="admin-eyebrow">SATIŞ & SADAKAT</span><h2>Kampanya & Kupon</h2><p>Kampanyaları yayınlayın; kupon ve iade geçmişini inceleyin.</p></div></div>
+                <div class="admin-columns">
+                    <form id="campaignForm" class="admin-surface admin-form"><div class="admin-section-heading"><h3>Kampanya ekle</h3><span class="admin-tag">MAHMUT KARACA</span></div><label>Başlık<input id="campaignTitle" required maxlength="80"></label><label>Rota<input id="campaignRoute" required placeholder="İstanbul → Roma"></label><label>Fiyat (TL)<input id="campaignPrice" required type="number" min="1"></label><label>Kupon kodu<input id="campaignCode" required maxlength="30"></label><button class="admin-primary" type="submit">Kampanyayı kaydet</button></form>
+                    <article class="admin-surface"><div class="admin-section-heading"><h3>Yayındaki kampanyalar</h3></div><div id="campaignAdminList" class="admin-activity-list"></div></article>
+                </div>
+                <article class="admin-surface admin-table-wrap admin-history"><div class="admin-section-heading"><h3>Kupon kullanım & iade geçmişi</h3></div><table><thead><tr><th>YOLCU</th><th>KUPON</th><th>PNR</th><th>DURUM</th><th>TARİH</th></tr></thead><tbody id="couponHistoryTable"></tbody></table></article>
+            </section>
+
+            <section id="panel-support" class="admin-panel">
+                <div class="admin-section-heading"><div><span class="admin-eyebrow">YOLCU DENEYİMİ</span><h2>Destek & Geri Bildirim</h2><p>Destek taleplerini ve yolcuların puan, yorum ve önerilerini görüntüleyin.</p></div></div>
+                <div id="supportAdminList" class="admin-request-list"></div>
+                <div class="admin-section-heading"><div><h2>Site oylamaları</h2><p>Son gönderilen yıldız oyları, yorumlar ve öneriler.</p></div></div>
+                <div id="reviewAdminList" class="admin-request-list"></div>
+            </section>
+
+            <section id="panel-content" class="admin-panel">
+                <div class="admin-section-heading"><div><span class="admin-eyebrow">SAYFA DÜZENLEYİCİ</span><h2>Ana sayfa içeriği</h2><p>Başlıklar ve metinler ana sayfaya uygulanır.</p></div><span class="admin-tag">MAHMUT KARACA</span></div>
+                <form id="contentForm" class="admin-surface admin-form admin-content-form"><label>Ana başlık<input id="contentHeroTitle" maxlength="90" required></label><label>Açıklama paragrafı<textarea id="contentHeroSubtitle" rows="3" maxlength="240" required></textarea></label><label>Destek e-posta bağlantısı<input id="contentSupportEmail" type="email" required></label><label>Ana buton metni<input id="contentBookLabel" maxlength="40" required></label><button class="admin-primary" type="submit">İçeriği yayınla</button></form>
+            </section>
+
+            <section id="panel-appearance" class="admin-panel">
+                <div class="admin-section-heading"><div><span class="admin-eyebrow">GÖRSEL KİMLİK</span><h2>Tasarım stüdyosu</h2><p>Renkleri ve arayüz yoğunluğunu değiştirin.</p></div><span class="admin-tag">MEHMET DEMİR</span></div>
+                <form id="appearanceForm" class="admin-surface admin-form admin-appearance-form"><label>Marka rengi<input id="appearanceBrand" type="color"></label><label>Koyu renk<input id="appearanceDark" type="color"></label><label>Vurgu rengi<input id="appearanceAccent" type="color"></label><label>Yazı tipi<select id="appearanceFont"><option value="Montserrat">Montserrat</option><option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="system-ui">System UI</option></select></label><label>Kart köşe yuvarlaklığı<input id="appearanceRadius" type="range" min="4" max="30" value="16"></label><button class="admin-primary" type="submit">Görünümü yayınla</button><button class="admin-secondary" type="button" id="resetAppearance">Varsayılana dön</button></form>
+            </section>
+        </main>
+    </div>
+    <script src="adminpanel.js"></script>
+</body>
+</html>

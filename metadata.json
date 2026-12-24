@@ -1,6 +1,0 @@
-{
-  "name": "KTD AIRLINES",
-  "description": "KTD AIRLINES uluslararası havayolu, uçak bileti, koltuk seçimi, otel rezervasyonu, check-in, biniş kartı, KTD Puan sadakat ve filo yönetim platformu.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
